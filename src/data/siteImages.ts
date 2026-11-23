@@ -242,7 +242,6 @@ export const ENTITY_GALLERY: Record<string, { src: string; caption: string }[]> 
     { src: '/images/port.jpg', caption: 'Vue panoramique du Port Autonome de Dakar · hub logistique PGT' },
     { src: '/images/entrepot-logistique.jpg', caption: 'Entrepôt de stockage et distribution matériaux · PGT Sénégal' },
     { src: '/images/sbs-presentation/sbs-page12-img01.jpeg', caption: 'Approvisionnement par semi-remorque de matériaux de construction' },
-    { src: '/images/sbs-presentation/sbs-page10-img02.jpeg', caption: 'Flotte de camions semi-remorques 40T · distribution chantiers & usines' },
     { src: '/images/pgt/pgt-fret-maritime-conteneurs.jpg', caption: 'Plateforme logistique d\'approvisionnement direct usines' },
   ]
 };
