@@ -52,12 +52,12 @@ export default function P2mTilingVideoPlayer() {
         playsInline
         controls
         preload="auto"
-        poster="/videos/p2m-carrelage-poster.jpg"
+        poster="/media/p2m/p2m-carrelage-poster.jpg"
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
         className="w-full h-auto max-h-[460px] object-cover block"
       >
-        <source src="/videos/p2m-carrelage-appartement.mp4" type="video/mp4" />
+        <source src="/media/p2m/p2m-carrelage-appartement.mp4" type="video/mp4" />
         Votre navigateur ne prend pas en charge la lecture de cette vidéo.
       </video>
 

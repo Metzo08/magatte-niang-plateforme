@@ -9,7 +9,7 @@ const TOTAL_PGT_PHOTOS = 51;
 const PGT_SOURCING_PHOTOS = Array.from({ length: TOTAL_PGT_PHOTOS }, (_, idx) => {
   const num = String(idx + 1).padStart(2, '0');
   return {
-    url: `/images/pgt-sourcing/pgt-sourcing-${num}.jpg`,
+    url: `/media/pgt-sourcing/pgt-sourcing-${num}.jpg`,
     caption: `Matériaux & équipements importés PGT — Lot sourcing #${num}`,
   };
 });
