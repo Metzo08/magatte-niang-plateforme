@@ -31,9 +31,9 @@ const ROLES_ICONS = [
 
 export default function ProfilPage() {
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
-  const yearsOfExistence = Math.max(14, new Date().getFullYear() - 2012);
+  const yearsOfExistence = Math.max(16, new Date().getFullYear() - 2010);
   const dynamicMetrics = [
-    { label: "Années d'existence (depuis 2012)", value: `${yearsOfExistence} ans` },
+    { label: "Années d'existence (depuis 2010)", value: `${yearsOfExistence} ans` },
     ...FOUNDER_PROFILE.verifiedMetrics,
   ];
 
@@ -125,7 +125,7 @@ export default function ProfilPage() {
               que les réalités du contexte africain.
             </p>
             <p>
-              Entrepreneur aguerri, il a fondé et développé depuis 2012 ({yearsOfExistence} ans
+              Entrepreneur aguerri, il a fondé et développé depuis 2010 ({yearsOfExistence} ans
               d&apos;existence) un écosystème intégré de 7 entités du secteur de la construction et
               des travaux publics : <strong>SERMA BTP (2012)</strong>,{' '}
               <strong>SB-S Group (2016)</strong>, <strong>SB-S Labo (2021)</strong>, SB-S

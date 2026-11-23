@@ -664,7 +664,7 @@ export const AI_KNOWLEDGE_BASE: KnowledgeTopic[] = [
 • **Chiffres clés de son parcours :**
   - **24 années d'expérience** en génie civil, structures métalliques, géotechnique et ouvrages d'art.
   - **250+ projets structurants** supervisés au Sénégal et en Afrique de l'Ouest.
-  - **18 publications scientifiques et techniques** de référence.
+  - **Doctorant à l'École doctorale PCSTUI (Science des matériaux)** : **1 publication scientifique déjà publiée et 2 en cours**.
   - **620 emplois directs** créés au sein de l'écosystème industriel.
 
 • **Formation & Titres :**

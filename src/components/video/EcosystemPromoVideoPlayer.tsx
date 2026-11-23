@@ -43,13 +43,13 @@ export interface PromoScene {
 export const PROMO_SCENES: PromoScene[] = [
   {
     id: 'scene-01',
-    step: '01 / VISION & LEADERSHIP · DEPUIS 2012',
+    step: '01 / VISION & LEADERSHIP · DEPUIS 2010',
     entityName: 'Profil Magatte NIANG',
     entitySlug: 'ecosysteme',
-    badge: '14 ANS D’EXISTENCE · 7 ENTITÉS · TROPHÉE LEADSEN 2026',
+    badge: '16 ANS D’EXISTENCE · 7 ENTITÉS · TROPHÉE LEADSEN 2026',
     title: 'Dr. Magatte NIANG',
-    highlight: '14 ans d’excellence BTP · Lauréat LeadSen 2026.',
-    subtitle: 'Dr. Magatte NIANG · EPT · CHEM Paris · Fondateur depuis 2012 de 7 entités complémentaires',
+    highlight: '16 ans d’excellence BTP · Lauréat LeadSen 2026.',
+    subtitle: 'Dr. Magatte NIANG · EPT · CHEM Paris · Fondateur depuis 2010 de 7 entités complémentaires',
     narration:
       '« Depuis deux mille douze, soit quatorze ans d’expérience, le Docteur Magatte NIANG, lauréat du Trophée LeadSen 2026 dans la catégorie Entrepreneuriat BTP, fédère sept entités complémentaires au service des grandes infrastructures au Sénégal et à l’international. »',
     colorHex: '#D4A017',
@@ -60,7 +60,7 @@ export const PROMO_SCENES: PromoScene[] = [
     ctaLabel: 'Découvrir le profil du Fondateur',
     ctaHref: '/profil',
     kpis: [
-      { value: '14 ans', label: 'Existence (depuis 2012)' },
+      { value: '16 ans', label: 'Existence (depuis 2010)' },
       { value: '7 entités', label: 'Chaîne 100% intégrée' },
       { value: 'LeadSen 2026', label: 'Trophée Entrepreneuriat' },
       { value: 'Sénégal & ÉAU', label: 'Dakar · Dubaï - Ajman' },

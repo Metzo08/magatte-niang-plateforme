@@ -329,6 +329,43 @@ export default function EntityDetailPage({ params }: { params: Promise<{ id: str
         </div>
       </section>
 
+      {/* VIDÉO RÉALISATION CARRELAGE P2M (APPARTEMENT — SANS SON) */}
+      {id === 'p2m' && (
+        <section className="max-w-editorial mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-4">
+          <div className="rounded-2xl bg-brand-950 text-white border border-brand-800 overflow-hidden shadow-elev-3 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center p-6 sm:p-8">
+            <div className="lg:col-span-6 space-y-3">
+              <span className="inline-block px-3 py-1 rounded-full bg-accent-500/20 border border-accent-400/40 text-accent-300 text-xs font-mono font-bold">
+                Réalisation terrain · Carreaux P2M
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-title font-bold leading-tight">
+                Carrelage d&apos;appartement réalisé avec les carreaux P2M
+              </h2>
+              <p className="text-sm text-neutral-300 leading-relaxed">
+                Découvrez en vidéo le rendu réel d&apos;un appartement entièrement carrelé avec notre gamme de carreaux P2M : brillance, précision des joints et finition haut standing.
+              </p>
+              <div className="flex flex-wrap gap-2 pt-1 text-xs text-emerald-300 font-semibold">
+                <span className="px-3 py-1 rounded-full bg-white/10">Grès cérame &amp; finitions premium</span>
+                <span className="px-3 py-1 rounded-full bg-white/10">Disponible au showroom P2M</span>
+              </div>
+            </div>
+            <div className="lg:col-span-6 flex justify-center">
+              <div className="w-full max-w-[340px] rounded-2xl overflow-hidden border-2 border-accent-400/40 bg-black shadow-2xl">
+                <video
+                  src="/videos/p2m-carrelage-appartement.mp4"
+                  poster="/videos/p2m-carrelage-poster.jpg"
+                  controls
+                  muted
+                  loop
+                  playsInline
+                  preload="metadata"
+                  className="w-full h-auto max-h-[460px] object-cover"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* SHOWROOM P2M ORGANISÉ PAR BLOCS (CARRELAGE, SANITAIRE, ROBINETTERIE, FAÏENCE & MOSAÏQUE) */}
       {id === 'p2m' && (
         <P2mShowroomBlocks

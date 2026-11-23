@@ -328,18 +328,18 @@ export const FOUNDER_PROFILE = {
   experienceYears: Math.max(14, new Date().getFullYear() - 2012),
   degrees: [
     'Diplôme d\'ingénieur de génie civil (structures & ouvrages d\'art)',
-    'Master de recherche en mécanique des matériaux et géotechnique',
+    'Doctorant à l\'École doctorale PCSTUI — Science des matériaux',
     'Auditeur certifié Eurocodes et normes NF P'
   ],
   roles: [
-    { title: 'Président fondateur', org: 'Écosystème Magatte NIANG Expert (SERMA BTP, SB-S Group, SB-S Labo, SB-S Industries, SB-S Logistik, P2M, PGT)', period: '2012 – présent' },
+    { title: 'Président fondateur', org: 'Écosystème Magatte NIANG Expert (SERMA BTP, SB-S Group, SB-S Labo, SB-S Industries, SB-S Logistik, P2M, PGT)', period: '2010 – présent' },
     { title: 'Enseignant', org: 'Écoles polytechniques & universités de la sous-région', period: '2011 – présent' },
     { title: 'Expert en BTP', org: 'Expertise technique en bâtiment, travaux publics & génie civil', period: '2016 – présent' }
   ],
   vision: 'Faire du Sénégal un hub technologique et industriel d\'excellence dans le BTP, capable de concevoir, tester, fabriquer et ériger ses propres ouvrages sans dépendance technologique externe.',
   verifiedMetrics: [
     { label: 'Projets structurants supervisés', value: '250+', status: 'confirmed' },
-    { label: 'Publications scientifiques', value: '18', status: 'confirmed' },
+    { label: 'Publications scientifiques', value: '1 publiée · 2 en cours', status: 'confirmed' },
     { label: 'Emplois directs créés', value: '620', status: 'confirmed' }
   ]};
 export const PROJECTS: Project[] = [

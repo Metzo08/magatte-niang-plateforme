@@ -28,7 +28,7 @@ export default function GouvernancePage() {
           bullets: [
             'Tonnage d\'acier usiné (SERMA BTP) · registres de pesée atelier et bons de livraison fournisseurs',
             'Capacité de production béton (SB-S Industries) · relevés quotidiens de la centrale à béton',
-            'Linéaire de voiries livrées (SB-S Group) · métrés contradictoires et PV de réception',
+            'Bâtiments et charpentes métalliques livrés (SERMA BTP & SB-S Group) · plans d\'exécution et PV de réception',
             'Essais géotechniques (SB-S Labo) · base de données du laboratoire agréé, éprouvettes datées',
             'Taux de disponibilité flotte (SB-S Logistik) · système de gestion de parc et rapports de maintenance',
           ],
@@ -43,7 +43,6 @@ export default function GouvernancePage() {
         {
           heading: 'Certifications et référentiels',
           bullets: [
-            'ISO 9001 · Système de management de la qualité',
             'NF EN 1090 · Exécution des structures en acier',
             'NF EN 206 · Spécification, performance, production et conformité des bétons',
             'Eurocodes 3 & NF P · Calcul et dimensionnement des structures',

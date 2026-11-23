@@ -308,7 +308,7 @@ export const SERMA_DOMAINS: SermaDomain[] = [
         src: '/images/reelles/sbs-labo-reel-003.jpg',
         description:
           'Accompagnement du maître d’ouvrage depuis la faisabilité jusqu’à la réception : rédaction des CCTP, analyse des offres, visa des plans d’exécution et tenue des délais.',
-        softwareOrNorm: 'MS Project · Primavera · Procédures Assurance Qualité ISO 9001',
+        softwareOrNorm: 'MS Project · Primavera · Procédures contrôle qualité chantier',
         deliverable: 'Rapports hebdomadaires d’avancement, tableaux de bord coûts/délais',
       },
       {

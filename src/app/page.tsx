@@ -62,9 +62,9 @@ export default function HomePage() {
       icon: Factory
     },
     {
-      value: '142',
-      unit: 'km',
-      label: 'Linéaire de voiries livrées',
+      value: '85+',
+      unit: 'ouvrages',
+      label: 'Bâtiments & charpentes métalliques livrés',
       entity: 'SB-S Group',
       color: '#2D6A8E',
       icon: Building2
@@ -302,7 +302,6 @@ export default function HomePage() {
         {/* Bande de conformité */}
         <div className="relative z-10 border-t border-white/10 bg-brand-950/50 backdrop-blur-sm">
           <div className="max-w-editorial mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex-wrap items-center justify-center gap-x-8 gap-y-2 text-[11px] font-mono  tracking-wider text-neutral-500">
-            <span className="flex items-center gap-2"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> ISO 9001 · management qualité</span>
             <span className="flex items-center gap-2"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> NF EN 1090 · structures acier</span>
             <span className="flex items-center gap-2"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> NF EN 206 · bétons</span>
             <span className="flex items-center gap-2"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Commissionnaire en douane agréé</span>

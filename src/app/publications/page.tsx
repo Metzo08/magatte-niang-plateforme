@@ -29,7 +29,7 @@ export default function PublicationsPage() {
         <div className="max-w-editorial mx-auto px-4 sm:px-6 lg:px-8 py-16">
           <span className="inline-flex items-center gap-2 px-3 py-1.5 bg-accent-500/15 border border-accent-500/30 rounded-full text-xs font-mono font-bold  tracking-wider text-accent-400 mb-5">
             <BookOpen className="w-3.5 h-3.5" />
-            Recherche & transmission
+            Doctorant École doctorale PCSTUI · Science des matériaux · 1 publiée · 2 en cours
           </span>
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-title font-bold tracking-tight mb-4">
             Publications <span className="text-accent-400">& travaux scientifiques</span>
