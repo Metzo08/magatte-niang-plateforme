@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Breadcrumb } from '@/components/layout/Breadcrumb';
 import { SITE_IMAGES } from '@/data/siteImages';
+import PgtSourcingShowcase from '@/components/pgt/PgtSourcingShowcase';
 import { Globe, Ship, ShieldCheck, PackageCheck, Clock, ArrowRight, Mail, CheckCircle2, Timer, FileCheck } from 'lucide-react';
 
 const TRANSPORT_MODES = [
@@ -93,6 +94,9 @@ export default function SourcingPage() {
           Fret international & PGT · Source : magatteniang-expert.sn
         </p>
       </section>
+
+      {/* GALERIE RÉELLE DES 51 MATÉRIAUX IMPORTÉS PAR PGT */}
+      <PgtSourcingShowcase />
 
       {/* SERVICES */}
       <section className="max-w-editorial mx-auto px-4 sm:px-6 lg:px-8 py-14">

@@ -33,6 +33,8 @@ import SbsGroupOfficialOverview from '@/components/sbs/SbsGroupOfficialOverview'
 import SbsLaboAgrementCard from '@/components/sbs/SbsLaboAgrementCard';
 import SbsLaboWolofVideoSection from '@/components/sbs/SbsLaboWolofVideoSection';
 import P2mShowroomBlocks from '@/components/p2m/P2mShowroomBlocks';
+import P2mTilingVideoPlayer from '@/components/p2m/P2mTilingVideoPlayer';
+import PgtSourcingShowcase from '@/components/pgt/PgtSourcingShowcase';
 import InteractiveLocationMap from '@/components/maps/InteractiveLocationMap';
 import { Layers, Truck } from 'lucide-react';
 
@@ -349,22 +351,14 @@ export default function EntityDetailPage({ params }: { params: Promise<{ id: str
               </div>
             </div>
             <div className="lg:col-span-6 flex justify-center">
-              <div className="w-full max-w-[340px] rounded-2xl overflow-hidden border-2 border-accent-400/40 bg-black shadow-2xl">
-                <video
-                  src="/videos/p2m-carrelage-appartement.mp4"
-                  poster="/videos/p2m-carrelage-poster.jpg"
-                  controls
-                  muted
-                  loop
-                  playsInline
-                  preload="metadata"
-                  className="w-full h-auto max-h-[460px] object-cover"
-                />
-              </div>
+              <P2mTilingVideoPlayer />
             </div>
           </div>
         </section>
       )}
+
+      {/* GALERIE COMPLÈTE DES 51 MATÉRIAUX IMPORTÉS PAR PGT */}
+      {id === 'pgt' && <PgtSourcingShowcase />}
 
       {/* SHOWROOM P2M ORGANISÉ PAR BLOCS (CARRELAGE, SANITAIRE, ROBINETTERIE, FAÏENCE & MOSAÏQUE) */}
       {id === 'p2m' && (
