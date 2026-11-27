@@ -1,5 +1,5 @@
-import { EntityAdminGate } from '@/components/entity-admin/EntityAdminGate';
+import { redirect } from 'next/navigation';
 
 export default function SermaBtpAdminPage() {
-  return <EntityAdminGate entityId="serma-btp" label="SERMA BTP" />;
+  redirect('http://localhost:3005/admin');
 }
