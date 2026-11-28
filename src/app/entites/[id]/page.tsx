@@ -328,6 +328,27 @@ export default function EntityDetailPage({ params }: { params: Promise<{ id: str
                     <span>Espace Admin {entity.name}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </a>
+                ) : entity.id === 'sbs-group' ? (
+                  <div className="mt-2.5 space-y-2">
+                    <a
+                      href="http://localhost:3006"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-m transition-colors"
+                    >
+                      <span>Ouvrir la plateforme dédiée SB-S GROUP</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </a>
+                    <a
+                      href="http://localhost:3006/admin"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-white/10 hover:bg-white/20 border border-white/30 text-white text-xs font-bold rounded-m transition-colors"
+                    >
+                      <span>Espace Direction travaux SB-S GROUP</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
                 ) : (
                   <Link
                     href={`/entites/${entity.id}/admin`}
