@@ -86,6 +86,22 @@ export async function POST(req: Request) {
         await recordP2mAudit('CLIENT_CREATED', manager.username, { code }, ip);
         return NextResponse.json({ client }, { status: 201 });
       }
+      if (action === 'update') {
+        const client = await prisma.p2mClient.update({
+          where: { id: payload.id },
+          data: {
+            fullName: payload.fullName,
+            company: payload.company || '',
+            phone: payload.phone,
+            email: payload.email || '',
+            address: payload.address || '',
+            city: payload.city || 'Dakar',
+            notes: payload.notes ?? null,
+          },
+        });
+        await recordP2mAudit('CLIENT_UPDATED', manager.username, { id: payload.id }, ip);
+        return NextResponse.json({ client });
+      }
       if (action === 'delete') {
         await prisma.p2mClient.delete({ where: { id: payload.id } });
         return NextResponse.json({ ok: true });

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { EntityInterconnectionBar } from '@/components/entity-admin/EntityInterconnectionBar';
+import { UnifiedEntityCrudWorkspace } from '@/components/entity-admin/UnifiedEntityCrudWorkspace';
 import {
   LayoutDashboard,
   ClipboardList,
@@ -279,6 +280,8 @@ export function LogistikAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                   </div>
                 </div>
               </div>
+
+              <UnifiedEntityCrudWorkspace entityId="sbs-logistik" />
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                 <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">

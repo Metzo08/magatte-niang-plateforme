@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
 import { EntityInterconnectionBar } from '@/components/entity-admin/EntityInterconnectionBar';
+import { UnifiedEntityCrudWorkspace } from '@/components/entity-admin/UnifiedEntityCrudWorkspace';
 import { ImageUploadField } from '@/components/entity-admin/ImageUploadField';
 import { ConfirmDeleteModal } from '@/components/entity-admin/ConfirmDeleteModal';
 import {
@@ -328,6 +329,7 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                   </div>
                 </div>
               </div>
+              <UnifiedEntityCrudWorkspace entityId="p2m" />
             </div>
           ) : tab === 'catalogue' ? (
             <div className="space-y-5">

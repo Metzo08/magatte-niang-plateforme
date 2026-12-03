@@ -18,6 +18,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { EntityInterconnectionBar } from './EntityInterconnectionBar';
+import { UnifiedEntityCrudWorkspace } from './UnifiedEntityCrudWorkspace';
 import { getEntityAdminSpec } from '@/data/entityAdminRegistry';
 import type { ManagedEntityId } from '@/lib/entityAuth';
 
@@ -330,6 +331,9 @@ export function SpecializedEntityAdminWorkspace({
             <button type="button" onClick={() => setFlash('')} className="underline">Fermer</button>
           </div>
         )}
+
+        {/* Espace de travail CRUD complet (Dossiers, Clients, Photos, Factures SYSCOHADA) */}
+        <UnifiedEntityCrudWorkspace entityId={entityId} />
 
         {/* KPIs */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

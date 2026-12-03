@@ -30,6 +30,7 @@ import type {
 import { downloadSbsExcelWorkbook } from '@/lib/sbsExcelExport';
 import { fmtFCFA, MONTHS_FR } from './sbsFormat';
 import SbsDashboardTab, { type SbsAdminTabId } from './SbsDashboardTab';
+import { UnifiedEntityCrudWorkspace } from '@/components/entity-admin/UnifiedEntityCrudWorkspace';
 import SbsCatalogTab from './SbsCatalogTab';
 import SbsJournalierTab from './SbsJournalierTab';
 import SbsVentesLocationsTab from './SbsVentesLocationsTab';
@@ -55,6 +56,7 @@ interface WorkspacePayload {
 
 const NAV_TABS: { id: SbsAdminTabId; label: string; shortLabel: string; icon: React.ComponentType<any> }[] = [
   { id: 'dashboard', label: 'Tableau de bord', shortLabel: 'Dashboard', icon: LayoutDashboard },
+  { id: 'workspace', label: 'Clients, Photos & Factures', shortLabel: 'Clients/Factures', icon: FileSpreadsheet },
   { id: 'catalog', label: 'Catalogue, Dimensions & Locations', shortLabel: 'Catalogue', icon: Boxes },
   { id: 'journalier', label: 'Suivi Journalier (1–31)', shortLabel: 'Journalier', icon: Calendar },
   { id: 'ventes', label: 'Ventes & Locations', shortLabel: 'Ventes', icon: ShoppingBag },
@@ -491,6 +493,10 @@ export default function SbsAdminErpWorkspace({ onLoggedOut }: { onLoggedOut: () 
             ledger={ledger}
             onNavigate={(tab) => setActiveTab(tab)}
           />
+        )}
+
+        {activeTab === 'workspace' && (
+          <UnifiedEntityCrudWorkspace entityId="sbs-industries" />
         )}
 
         {activeTab === 'catalog' && (
