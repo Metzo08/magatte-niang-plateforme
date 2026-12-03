@@ -342,7 +342,11 @@ export function LogistikAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                 </div>
               </div>
             </div>
-          ) : tab === 'needs' || tab === 'quotes' || tab === 'invoices' || tab === 'payments' ? (
+          ) : tab === 'clients' ? (
+            <UnifiedEntityCrudWorkspace entityId="sbs-logistik" initialTab="clients" />
+          ) : tab === 'quotes' || tab === 'invoices' ? (
+            <UnifiedEntityCrudWorkspace entityId="sbs-logistik" initialTab="invoices" />
+          ) : tab === 'needs' || tab === 'payments' ? (
             <LogistikOperationsTab
               activeSubTab={tab}
               needs={needs}
@@ -354,7 +358,7 @@ export function LogistikAdminWorkspace({ onLogout }: { onLogout: () => void }) {
               onRefresh={loadWorkspace}
               notify={notify}
             />
-          ) : tab === 'clients' || tab === 'sav' || tab === 'fleet' ? (
+          ) : tab === 'sav' || tab === 'fleet' ? (
             <LogistikFleetSavTab
               activeSubTab={tab}
               clients={clients}

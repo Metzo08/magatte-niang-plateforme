@@ -269,6 +269,33 @@ export function UnifiedEntityCrudWorkspace({
     window.setTimeout(() => setToast(null), 4000);
   };
 
+  const storageKey = `mn_entity_workspace_v1_${entityId}`;
+
+  const readLocalCache = useCallback((): WorkspaceItem[] => {
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }, [storageKey]);
+
+  const writeLocalCache = useCallback(
+    (rows: WorkspaceItem[]) => {
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify(rows));
+      } catch {
+        // ignore quota errors
+      }
+    },
+    [storageKey]
+  );
+
+  useEffect(() => {
+    setSubTab(initialTab);
+  }, [initialTab]);
+
   const loadWorkspace = useCallback(async () => {
     setLoading(true);
     try {
@@ -278,14 +305,33 @@ export function UnifiedEntityCrudWorkspace({
         throw new Error(d.error || `HTTP ${res.status}`);
       }
       const data = await res.json();
-      setItems(Array.isArray(data.items) ? data.items : []);
-      setDbOfflineMode(Boolean(data.dbOfflineMode));
+      const serverItems: WorkspaceItem[] = Array.isArray(data.items) ? data.items : [];
+      const offline = Boolean(data.dbOfflineMode);
+      setDbOfflineMode(offline);
+      if (offline) {
+        const cached = readLocalCache();
+        const byId = new Map<string, WorkspaceItem>();
+        for (const it of [...serverItems, ...cached]) byId.set(it.id, it);
+        const merged = Array.from(byId.values()).sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+        setItems(merged);
+        writeLocalCache(merged);
+      } else {
+        setItems(serverItems);
+        writeLocalCache(serverItems);
+      }
     } catch (err: any) {
+      const cached = readLocalCache();
+      if (cached.length > 0) {
+        setItems(cached);
+        setDbOfflineMode(true);
+      }
       notify('err', err.message || 'Erreur de chargement des données.');
     } finally {
       setLoading(false);
     }
-  }, [entityId]);
+  }, [entityId, readLocalCache, writeLocalCache]);
 
   useEffect(() => {
     loadWorkspace();
@@ -525,14 +571,47 @@ export function UnifiedEntityCrudWorkspace({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-      const resData = await res.json();
-      if (!res.ok) throw new Error(resData.error || 'Enregistrement impossible.');
+      const resData = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        // En mode sans PostgreSQL sur serverless, si un PUT touche une autre instance Lambda (404), on persiste localement
+        if (editingItem && dbOfflineMode && res.status === 404) {
+          const localUpdated: WorkspaceItem = {
+            ...editingItem,
+            title: payload.title ?? editingItem.title,
+            code: payload.code || editingItem.code,
+            status: payload.status ?? editingItem.status,
+            data: { ...(editingItem.data || {}), ...(payload.data || {}) },
+            updatedAt: new Date().toISOString(),
+          };
+          setItems((prev) => {
+            const next = prev.map((it) => (it.id === editingItem.id ? localUpdated : it));
+            writeLocalCache(next);
+            return next;
+          });
+          notify('ok', 'Modification enregistrée.');
+          setModalOpen(false);
+          setEditingItem(null);
+          return;
+        }
+        throw new Error(resData.error || 'Enregistrement impossible.');
+      }
+
+      if (resData.dbOfflineMode) setDbOfflineMode(true);
 
       if (editingItem) {
-        setItems((prev) => prev.map((it) => (it.id === editingItem.id ? resData.item : it)));
+        setItems((prev) => {
+          const next = prev.map((it) => (it.id === editingItem.id ? resData.item : it));
+          writeLocalCache(next);
+          return next;
+        });
         notify('ok', 'Modification enregistrée avec succès.');
       } else {
-        setItems((prev) => [resData.item, ...prev]);
+        setItems((prev) => {
+          const next = [resData.item, ...prev];
+          writeLocalCache(next);
+          return next;
+        });
         notify('ok', 'Élément créé et enregistré avec succès.');
       }
       setModalOpen(false);
@@ -552,8 +631,12 @@ export function UnifiedEntityCrudWorkspace({
         `/api/entity-workspace/${entityId}?id=${encodeURIComponent(deleteTarget.id)}`,
         { method: 'DELETE' }
       );
-      if (!res.ok) throw new Error('Suppression impossible.');
-      setItems((prev) => prev.filter((it) => it.id !== deleteTarget.id));
+      if (!res.ok && !dbOfflineMode) throw new Error('Suppression impossible.');
+      setItems((prev) => {
+        const next = prev.filter((it) => it.id !== deleteTarget.id);
+        writeLocalCache(next);
+        return next;
+      });
       notify('ok', `"${deleteTarget.title}" supprimé.`);
       setDeleteTarget(null);
     } catch (err: any) {
