@@ -19,6 +19,7 @@ import { fmtFCFA, fmtNum, fmtPct, MONTHS_FR } from './sbsFormat';
 export type SbsAdminTabId =
   | 'dashboard'
   | 'workspace'
+  | 'devis-factures-charges'
   | 'catalog'
   | 'journalier'
   | 'ventes'

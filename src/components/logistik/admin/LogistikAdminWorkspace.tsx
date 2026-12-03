@@ -5,6 +5,10 @@ import Link from 'next/link';
 import { EntityInterconnectionBar } from '@/components/entity-admin/EntityInterconnectionBar';
 import { UnifiedEntityCrudWorkspace } from '@/components/entity-admin/UnifiedEntityCrudWorkspace';
 import {
+  EntityProfitabilityWorkspace,
+  type CatalogSeedItem,
+} from '@/components/entity-admin/EntityProfitabilityWorkspace';
+import {
   LayoutDashboard,
   ClipboardList,
   FilePlus2,
@@ -17,6 +21,8 @@ import {
   LogOut,
   ExternalLink,
   RefreshCw,
+  Calculator,
+  Wallet,
 } from 'lucide-react';
 import { LogistikOperationsTab } from './LogistikOperationsTab';
 import { LogistikFleetSavTab } from './LogistikFleetSavTab';
@@ -33,9 +39,11 @@ import type {
 
 type TabKey =
   | 'dashboard'
+  | 'profitability'
   | 'needs'
   | 'quotes'
   | 'invoices'
+  | 'expenses'
   | 'payments'
   | 'clients'
   | 'sav'
@@ -122,6 +130,26 @@ export function LogistikAdminWorkspace({ onLogout }: { onLogout: () => void }) {
   const rentedEquip = equipment.filter((e) => e.availability === 'En location').length;
   const openNeeds = needs.filter((n) => n.status === 'Nouveau').length;
 
+  const logistikCatalogItems: CatalogSeedItem[] = equipment.map((e) => ({
+    externalId: e.id,
+    ref: e.code,
+    name: `${e.title}${e.brand ? ` (${e.brand})` : ''}`,
+    category: e.category || 'Engins BTP',
+    unit: 'jour',
+    sellingPriceFCFA: Number(e.dailyRateFCFA) || 0,
+  }));
+
+  const syncLogistikCatalogPrice = async (externalId: string, newSellingPrice: number) => {
+    const res = await fetch('/api/sbs-logistik/admin/equipment', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: externalId, dailyRateFCFA: newSellingPrice }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Erreur mise à jour tarif engin.');
+    await loadWorkspace();
+  };
+
   const navItems: Array<{
     key: TabKey;
     label: string;
@@ -129,9 +157,11 @@ export function LogistikAdminWorkspace({ onLogout }: { onLogout: () => void }) {
     badge?: number;
   }> = [
     { key: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
+    { key: 'profitability', label: 'Coûts Engins & Résultat', icon: Calculator },
+    { key: 'quotes', label: 'Devis Location (Séparés)', icon: FilePlus2, badge: quotes.length },
+    { key: 'invoices', label: 'Factures Location', icon: Receipt, badge: invoices.length },
+    { key: 'expenses', label: 'Charges & Exploitation', icon: Wallet },
     { key: 'needs', label: 'Expressions besoins', icon: ClipboardList, badge: openNeeds },
-    { key: 'quotes', label: 'Devis', icon: FilePlus2, badge: quotes.length },
-    { key: 'invoices', label: 'Factures', icon: Receipt, badge: invoices.length },
     { key: 'payments', label: 'Paiement en ligne', icon: CreditCard, badge: payments.length },
     { key: 'clients', label: 'Clients', icon: Users, badge: clients.length },
     { key: 'sav', label: 'Suivi SAV / Location', icon: Wrench, badge: afterSalesLogs.length },
@@ -281,6 +311,13 @@ export function LogistikAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                 </div>
               </div>
 
+              <EntityProfitabilityWorkspace
+                entityId="sbs-logistik"
+                initialView="overview"
+                catalogItems={logistikCatalogItems}
+                onSyncCatalogPrice={syncLogistikCatalogPrice}
+              />
+
               <UnifiedEntityCrudWorkspace entityId="sbs-logistik" />
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -342,10 +379,36 @@ export function LogistikAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                 </div>
               </div>
             </div>
+          ) : tab === 'profitability' ? (
+            <EntityProfitabilityWorkspace
+              entityId="sbs-logistik"
+              initialView="costs"
+              catalogItems={logistikCatalogItems}
+              onSyncCatalogPrice={syncLogistikCatalogPrice}
+            />
+          ) : tab === 'quotes' ? (
+            <EntityProfitabilityWorkspace
+              entityId="sbs-logistik"
+              initialView="quotes"
+              catalogItems={logistikCatalogItems}
+              onSyncCatalogPrice={syncLogistikCatalogPrice}
+            />
+          ) : tab === 'invoices' ? (
+            <EntityProfitabilityWorkspace
+              entityId="sbs-logistik"
+              initialView="invoices"
+              catalogItems={logistikCatalogItems}
+              onSyncCatalogPrice={syncLogistikCatalogPrice}
+            />
+          ) : tab === 'expenses' ? (
+            <EntityProfitabilityWorkspace
+              entityId="sbs-logistik"
+              initialView="expenses"
+              catalogItems={logistikCatalogItems}
+              onSyncCatalogPrice={syncLogistikCatalogPrice}
+            />
           ) : tab === 'clients' ? (
             <UnifiedEntityCrudWorkspace entityId="sbs-logistik" initialTab="clients" />
-          ) : tab === 'quotes' || tab === 'invoices' ? (
-            <UnifiedEntityCrudWorkspace entityId="sbs-logistik" initialTab="invoices" />
           ) : tab === 'needs' || tab === 'payments' ? (
             <LogistikOperationsTab
               activeSubTab={tab}

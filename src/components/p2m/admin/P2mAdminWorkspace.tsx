@@ -5,6 +5,10 @@ import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
 import { EntityInterconnectionBar } from '@/components/entity-admin/EntityInterconnectionBar';
 import { UnifiedEntityCrudWorkspace } from '@/components/entity-admin/UnifiedEntityCrudWorkspace';
+import {
+  EntityProfitabilityWorkspace,
+  type CatalogSeedItem,
+} from '@/components/entity-admin/EntityProfitabilityWorkspace';
 import { ImageUploadField } from '@/components/entity-admin/ImageUploadField';
 import { ConfirmDeleteModal } from '@/components/entity-admin/ConfirmDeleteModal';
 import {
@@ -21,6 +25,9 @@ import {
   Trash2,
   Check,
   RefreshCw,
+  Calculator,
+  FileCheck2,
+  Wallet,
 } from 'lucide-react';
 
 interface P2mProductRow {
@@ -83,7 +90,16 @@ interface P2mAuditRow {
   createdAt: string;
 }
 
-type P2mTab = 'dashboard' | 'catalogue' | 'needs' | 'clients' | 'docs' | 'security';
+type P2mTab =
+  | 'dashboard'
+  | 'profitability'
+  | 'quotes'
+  | 'invoices'
+  | 'expenses'
+  | 'catalogue'
+  | 'needs'
+  | 'clients'
+  | 'security';
 
 export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
   const queryClient = useQueryClient();
@@ -202,6 +218,29 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
   const totalCA = docs.reduce((s, d) => s + (d.totalTTC || 0), 0);
   const totalPaid = docs.reduce((s, d) => s + (d.amountPaidFCFA || 0), 0);
 
+  const p2mCatalogItems: CatalogSeedItem[] = products.map((p) => ({
+    externalId: p.id,
+    ref: p.ref,
+    name: p.name,
+    category: p.category,
+    unit: p.unit || 'm²',
+    sellingPriceFCFA: Number(p.indicativePriceFCFA) || 0,
+  }));
+
+  const syncP2mCatalogPrice = async (externalId: string, newSellingPrice: number) => {
+    const prod = products.find((p) => p.id === externalId);
+    if (!prod) return;
+    const res = await fetch('/api/p2m/admin/products', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: prod.id, indicativePriceFCFA: newSellingPrice }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Erreur synchronisation prix P2M');
+    await loadWorkspace();
+    await queryClient.invalidateQueries({ queryKey: ['products'] });
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <EntityInterconnectionBar currentEntityId="p2m" />
@@ -266,10 +305,13 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
         <aside className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-slate-800 bg-slate-900/60 p-3 flex lg:flex-col gap-1.5 overflow-x-auto">
           {[
             { key: 'dashboard' as P2mTab, label: 'Tableau de bord', icon: LayoutDashboard },
+            { key: 'profitability' as P2mTab, label: 'Prix de Revient & Résultat', icon: Calculator },
+            { key: 'quotes' as P2mTab, label: 'Devis P2M (Séparés)', icon: FileCheck2 },
+            { key: 'invoices' as P2mTab, label: 'Factures P2M (Ventes)', icon: Receipt, badge: docs.length },
+            { key: 'expenses' as P2mTab, label: 'Charges & Résultat Brut', icon: Wallet },
             { key: 'catalogue' as P2mTab, label: 'Catalogue P2M', icon: Layers, badge: products.length },
             { key: 'needs' as P2mTab, label: 'Besoins P2M', icon: ClipboardList, badge: needs.length },
             { key: 'clients' as P2mTab, label: 'Clients P2M', icon: Users, badge: clients.length },
-            { key: 'docs' as P2mTab, label: 'Devis & Factures', icon: Receipt, badge: docs.length },
             { key: 'security' as P2mTab, label: 'Sécurité & Audit', icon: ShieldAlert },
           ].map((item) => {
             const IconComp = item.icon;
@@ -327,10 +369,45 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                   <div className="text-2xl font-bold text-emerald-400 mt-1 font-mono">
                     {totalPaid.toLocaleString('fr-FR')} F
                   </div>
+                  <div className="text-xs text-slate-400">CA Facturé (legacy)</div>
                 </div>
               </div>
+              <EntityProfitabilityWorkspace
+                entityId="p2m"
+                initialView="overview"
+                catalogItems={p2mCatalogItems}
+                onSyncCatalogPrice={syncP2mCatalogPrice}
+              />
               <UnifiedEntityCrudWorkspace entityId="p2m" />
             </div>
+          ) : tab === 'profitability' ? (
+            <EntityProfitabilityWorkspace
+              entityId="p2m"
+              initialView="costs"
+              catalogItems={p2mCatalogItems}
+              onSyncCatalogPrice={syncP2mCatalogPrice}
+            />
+          ) : tab === 'quotes' ? (
+            <EntityProfitabilityWorkspace
+              entityId="p2m"
+              initialView="quotes"
+              catalogItems={p2mCatalogItems}
+              onSyncCatalogPrice={syncP2mCatalogPrice}
+            />
+          ) : tab === 'invoices' ? (
+            <EntityProfitabilityWorkspace
+              entityId="p2m"
+              initialView="invoices"
+              catalogItems={p2mCatalogItems}
+              onSyncCatalogPrice={syncP2mCatalogPrice}
+            />
+          ) : tab === 'expenses' ? (
+            <EntityProfitabilityWorkspace
+              entityId="p2m"
+              initialView="expenses"
+              catalogItems={p2mCatalogItems}
+              onSyncCatalogPrice={syncP2mCatalogPrice}
+            />
           ) : tab === 'catalogue' ? (
             <div className="space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -567,9 +644,51 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                       <button
                         type="button"
                         onClick={async () => {
-                          await callP2mOp('need', 'convertToDoc', { id: n.id, docType: 'Devis' });
-                          await loadWorkspace();
-                          notify('Converti en Devis P2M.');
+                          try {
+                            await callP2mOp('need', 'convertToDoc', { id: n.id, docType: 'Devis' });
+                            const mappedLines = (n.items || []).map((i) => {
+                              const match = products.find(
+                                (pr) =>
+                                  (i.sku && pr.ref.toUpperCase() === i.sku.toUpperCase()) ||
+                                  pr.name.toLowerCase() === i.name.toLowerCase()
+                              );
+                              return {
+                                ref: match?.ref || i.sku || '',
+                                description: i.name,
+                                qty: Number(i.qty) || 1,
+                                unit: i.unit || match?.unit || 'm²',
+                                unitCostFCFA: 0,
+                                unitPrice: Number(i.unitPrice ?? match?.indicativePriceFCFA ?? 0),
+                              };
+                            });
+                            const subtotalHT = mappedLines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
+                            const tvaAmount = Math.round(subtotalHT * 0.18);
+                            await fetch('/api/entity-workspace/p2m', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                recordType: 'quote',
+                                title: `Devis ${n.needNumber} — ${n.clientName}`,
+                                status: 'En attente',
+                                data: {
+                                  docType: 'Devis',
+                                  docDate: new Date().toISOString().slice(0, 10),
+                                  clientName: n.company ? `${n.clientName} (${n.company})` : n.clientName,
+                                  clientPhone: n.phone,
+                                  applyTva: true,
+                                  subtotalHT,
+                                  tvaAmount,
+                                  totalTTC: subtotalHT + tvaAmount,
+                                  lines: mappedLines,
+                                },
+                              }),
+                            });
+                            await loadWorkspace();
+                            setTab('quotes');
+                            notify('Besoin converti en Devis séparé P2M.');
+                          } catch (err) {
+                            notify(err instanceof Error ? err.message : 'Erreur conversion devis', true);
+                          }
                         }}
                         className="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"
                       >
@@ -587,8 +706,6 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
             </div>
           ) : tab === 'clients' ? (
             <UnifiedEntityCrudWorkspace entityId="p2m" initialTab="clients" />
-          ) : tab === 'docs' ? (
-            <UnifiedEntityCrudWorkspace entityId="p2m" initialTab="invoices" />
           ) : (
             <div className="space-y-5">
               <form

@@ -28,7 +28,7 @@ const ALL_ENTITIES: AllEntityId[] = [
   'pgt',
 ];
 
-const RECORD_TYPES = ['client', 'photo', 'invoice', 'record'] as const;
+const RECORD_TYPES = ['client', 'photo', 'quote', 'invoice', 'cost_item', 'expense', 'record'] as const;
 export type WorkspaceRecordType = (typeof RECORD_TYPES)[number];
 
 export interface WorkspaceRecordRow {
@@ -162,7 +162,10 @@ function prefixFor(entityId: AllEntityId, recordType: WorkspaceRecordType): stri
   const yr = new Date().getFullYear();
   if (recordType === 'client') return `CLI-${ent}`;
   if (recordType === 'photo') return `IMG-${ent}`;
+  if (recordType === 'quote') return `DEV-${ent}-${yr}`;
   if (recordType === 'invoice') return `FAC-${ent}-${yr}`;
+  if (recordType === 'cost_item') return `ART-${ent}`;
+  if (recordType === 'expense') return `CHG-${ent}-${yr}`;
   return `DOS-${ent}-${yr}`;
 }
 

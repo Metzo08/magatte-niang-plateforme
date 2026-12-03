@@ -18,6 +18,8 @@ import {
   RefreshCw,
   Database,
   Save,
+  ArrowRightCircle,
+  FileCheck2,
 } from 'lucide-react';
 
 export type UnifiedEntityId =
@@ -29,12 +31,12 @@ export type UnifiedEntityId =
   | 'p2m'
   | 'pgt';
 
-type SubTab = 'records' | 'clients' | 'photos' | 'invoices';
+type SubTab = 'records' | 'clients' | 'photos' | 'quotes' | 'invoices';
 
 export interface WorkspaceItem {
   id: string;
   entityId: UnifiedEntityId;
-  recordType: 'client' | 'photo' | 'invoice' | 'record';
+  recordType: 'client' | 'photo' | 'quote' | 'invoice' | 'cost_item' | 'expense' | 'record';
   title: string;
   code: string;
   status: string;
@@ -340,12 +342,22 @@ export function UnifiedEntityCrudWorkspace({
   const records = useMemo(() => items.filter((i) => i.recordType === 'record'), [items]);
   const clients = useMemo(() => items.filter((i) => i.recordType === 'client'), [items]);
   const photos = useMemo(() => items.filter((i) => i.recordType === 'photo'), [items]);
-  const invoices = useMemo(() => items.filter((i) => i.recordType === 'invoice'), [items]);
+  const quotes = useMemo(
+    () =>
+      items.filter(
+        (i) => i.recordType === 'quote' || (i.recordType === 'invoice' && i.data?.docType === 'Devis')
+      ),
+    [items]
+  );
+  const invoices = useMemo(
+    () => items.filter((i) => i.recordType === 'invoice' && i.data?.docType !== 'Devis'),
+    [items]
+  );
 
   const totalRevenue = useMemo(
     () =>
       invoices
-        .filter((inv) => inv.status !== 'Annulée' && inv.data?.docType !== 'Devis')
+        .filter((inv) => inv.status !== 'Annulée')
         .reduce((s, inv) => s + (Number(inv.data?.totalTTC) || 0), 0),
     [invoices]
   );
@@ -413,13 +425,14 @@ export function UnifiedEntityCrudWorkspace({
       setPhoUrl('');
       setPhoDescription('');
       setPhoPublished(true);
-    } else if (tab === 'invoices') {
-      setInvDocType('Facture');
+    } else if (tab === 'quotes' || tab === 'invoices') {
+      const isQuote = tab === 'quotes';
+      setInvDocType(isQuote ? 'Devis' : 'Facture');
       setInvTitle('');
       setInvCode('');
       setInvClientName('');
       setInvClientPhone('');
-      setInvStatus('Brouillon');
+      setInvStatus(isQuote ? 'En attente' : 'Brouillon');
       setInvPaymentMethod('Virement bancaire');
       setInvApplyTva(true);
       setInvNotes('');
@@ -459,14 +472,15 @@ export function UnifiedEntityCrudWorkspace({
       setPhoUrl(d.imageUrl || '');
       setPhoDescription(d.description || '');
       setPhoPublished(d.published !== false);
-    } else if (item.recordType === 'invoice') {
-      setSubTab('invoices');
-      setInvDocType(d.docType === 'Devis' ? 'Devis' : 'Facture');
+    } else if (item.recordType === 'quote' || item.recordType === 'invoice') {
+      const isQuote = item.recordType === 'quote' || d.docType === 'Devis';
+      setSubTab(isQuote ? 'quotes' : 'invoices');
+      setInvDocType(isQuote ? 'Devis' : 'Facture');
       setInvTitle(item.title);
       setInvCode(item.code || '');
       setInvClientName(d.clientName || '');
       setInvClientPhone(d.clientPhone || '');
-      setInvStatus(item.status || 'Brouillon');
+      setInvStatus(item.status || (isQuote ? 'En attente' : 'Brouillon'));
       setInvPaymentMethod(d.paymentMethod || 'Virement bancaire');
       setInvApplyTva(d.applyTva !== false);
       setInvNotes(d.notes || '');
@@ -530,12 +544,13 @@ export function UnifiedEntityCrudWorkspace({
             published: phoPublished,
           },
         };
-      } else if (subTab === 'invoices') {
+      } else if (subTab === 'quotes' || subTab === 'invoices') {
         if (!invClientName.trim()) throw new Error('Le nom du client est requis.');
         const cleanLines = invLines.filter((l) => l.description.trim());
         if (cleanLines.length === 0) {
           throw new Error('Ajoutez au moins une ligne de prestation.');
         }
+        const effectiveDocType = subTab === 'quotes' ? 'Devis' : invDocType;
         const subtotalHT = cleanLines.reduce(
           (sum, l) => sum + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0),
           0
@@ -543,14 +558,18 @@ export function UnifiedEntityCrudWorkspace({
         const tvaAmount = invApplyTva ? Math.round(subtotalHT * 0.18) : 0;
         const totalTTC = subtotalHT + tvaAmount;
         const computedTitle =
-          invTitle.trim() || `${invDocType} — ${invClientName.trim()}`;
+          invTitle.trim() || `${effectiveDocType} — ${invClientName.trim()}`;
         payload = {
-          recordType: 'invoice',
+          recordType: editingItem
+            ? editingItem.recordType
+            : effectiveDocType === 'Devis'
+            ? 'quote'
+            : 'invoice',
           title: computedTitle,
           code: invCode.trim(),
           status: invStatus,
           data: {
-            docType: invDocType,
+            docType: effectiveDocType,
             clientName: invClientName.trim(),
             clientPhone: invClientPhone.trim(),
             paymentMethod: invPaymentMethod,
@@ -641,6 +660,50 @@ export function UnifiedEntityCrudWorkspace({
       setDeleteTarget(null);
     } catch (err: any) {
       notify('err', err.message || 'Erreur de suppression.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const convertQuoteToInvoice = async (quote: WorkspaceItem) => {
+    setSaving(true);
+    try {
+      const qData = quote.data || {};
+      const lines: InvoiceLine[] = Array.isArray(qData.lines) ? qData.lines : [];
+      const res = await fetch(`/api/entity-workspace/${entityId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          recordType: 'invoice',
+          title: quote.title.replace(/^Devis\b/i, 'Facture'),
+          status: 'Émise / À régler',
+          data: {
+            ...qData,
+            docType: 'Facture',
+            sourceQuoteId: quote.id,
+            sourceQuoteCode: quote.code,
+            lines,
+          },
+        }),
+      });
+      const created = await res.json();
+      if (!res.ok) throw new Error(created.error || 'Conversion impossible.');
+
+      await fetch(`/api/entity-workspace/${entityId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: quote.id,
+          status: 'Converti en Facture',
+          data: { ...(quote.data || {}), convertedInvoiceCode: created.item?.code },
+        }),
+      });
+
+      await loadWorkspace();
+      setSubTab('invoices');
+      notify('ok', `Devis ${quote.code} converti en Facture.`);
+    } catch (err: any) {
+      notify('err', err?.message || 'Erreur lors de la conversion.');
     } finally {
       setSaving(false);
     }
@@ -785,7 +848,8 @@ export function UnifiedEntityCrudWorkspace({
                 { id: 'records', label: meta.recordLabel, icon: FolderKanban, count: records.length },
                 { id: 'clients', label: 'Clients', icon: Users, count: clients.length },
                 { id: 'photos', label: 'Photos & Galerie', icon: ImageIcon, count: photos.length },
-                { id: 'invoices', label: 'Factures & Devis', icon: FileText, count: invoices.length },
+                { id: 'quotes', label: 'Devis (Séparés)', icon: FileCheck2, count: quotes.length },
+                { id: 'invoices', label: 'Factures', icon: FileText, count: invoices.length },
               ] as const
             ).map((t) => {
               const Icon = t.icon;
@@ -1034,14 +1098,101 @@ export function UnifiedEntityCrudWorkspace({
               ))}
             </div>
           )
+        ) : subTab === 'quotes' ? (
+          filterList(quotes).length === 0 ? (
+            <div className="py-10 text-center space-y-2">
+              <p className="text-sm text-slate-400">
+                Aucun devis créé pour {meta.name}. Les devis restent séparés des factures et exclus du CA.
+              </p>
+              <button
+                onClick={() => openCreateModal('quotes')}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white ${meta.accent}`}
+              >
+                <Plus className="w-4 h-4" /> Créer un devis
+              </button>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="text-[11px] uppercase text-slate-400 border-b border-slate-800">
+                  <tr>
+                    <th className="py-2.5 pr-3">N° Devis</th>
+                    <th className="py-2.5 pr-3">Objet</th>
+                    <th className="py-2.5 pr-3">Client</th>
+                    <th className="py-2.5 pr-3">Montant TTC</th>
+                    <th className="py-2.5 pr-3">Statut</th>
+                    <th className="py-2.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/80">
+                  {filterList(quotes).map((q) => (
+                    <tr key={q.id} className="hover:bg-slate-800/40">
+                      <td className="py-3 pr-3 font-mono text-amber-300 whitespace-nowrap">{q.code}</td>
+                      <td className="py-3 pr-3">
+                        <span className="inline-block px-1.5 py-0.5 rounded bg-amber-500/15 text-[10px] font-bold text-amber-300 mr-1.5">
+                          Devis
+                        </span>
+                        <span className="font-bold text-white">{q.title}</span>
+                      </td>
+                      <td className="py-3 pr-3 text-slate-300">
+                        <div>{q.data?.clientName || '—'}</div>
+                        <div className="text-[11px] text-slate-500">{q.data?.clientPhone || ''}</div>
+                      </td>
+                      <td className="py-3 pr-3 font-extrabold text-white whitespace-nowrap">
+                        {formatFCFA(q.data?.totalTTC || 0)}
+                      </td>
+                      <td className="py-3 pr-3">
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-800 text-amber-300 border border-slate-700">
+                          {q.status}
+                        </span>
+                      </td>
+                      <td className="py-3 text-right whitespace-nowrap">
+                        {q.status !== 'Converti en Facture' && (
+                          <button
+                            onClick={() => convertQuoteToInvoice(q)}
+                            disabled={saving}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold mr-1.5"
+                            title="Client achète → Convertir en Facture"
+                          >
+                            <ArrowRightCircle className="w-3 h-3" /> Facturer
+                          </button>
+                        )}
+                        <button
+                          onClick={() => printInvoice(q)}
+                          className="p-1.5 rounded-lg bg-slate-800 hover:bg-emerald-600/30 text-emerald-300 mr-1.5"
+                          title="Imprimer Devis / PDF"
+                        >
+                          <Printer className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => openEditModal(q)}
+                          className="p-1.5 rounded-lg bg-slate-800 hover:bg-blue-600/30 text-blue-300 mr-1.5"
+                          title="Modifier"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => setDeleteTarget(q)}
+                          className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-600/30 text-rose-300"
+                          title="Supprimer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
         ) : filterList(invoices).length === 0 ? (
           <div className="py-10 text-center space-y-2">
-            <p className="text-sm text-slate-400">Aucune facture ni devis créé pour {meta.name}.</p>
+            <p className="text-sm text-slate-400">Aucune facture créée pour {meta.name}.</p>
             <button
               onClick={() => openCreateModal('invoices')}
               className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white ${meta.accent}`}
             >
-              <Plus className="w-4 h-4" /> Créer une facture / devis
+              <Plus className="w-4 h-4" /> Créer une facture
             </button>
           </div>
         ) : (
@@ -1123,7 +1274,9 @@ export function UnifiedEntityCrudWorkspace({
                   ? 'Client'
                   : subTab === 'photos'
                   ? 'Photo / Média'
-                  : 'Facture / Devis SYSCOHADA'}
+                  : subTab === 'quotes'
+                  ? 'Devis / Pro Forma (Hors CA)'
+                  : 'Facture SYSCOHADA'}
               </h3>
               <button
                 onClick={() => setModalOpen(false)}
@@ -1295,12 +1448,17 @@ export function UnifiedEntityCrudWorkspace({
                 </>
               )}
 
-              {subTab === 'invoices' && (
+              {(subTab === 'quotes' || subTab === 'invoices') && (
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label className={labelCls}>Type de document</label>
-                      <select value={invDocType} onChange={(e) => setInvDocType(e.target.value as 'Facture' | 'Devis')} className={inputCls}>
+                      <select
+                        value={subTab === 'quotes' ? 'Devis' : invDocType}
+                        disabled={subTab === 'quotes'}
+                        onChange={(e) => setInvDocType(e.target.value as 'Facture' | 'Devis')}
+                        className={inputCls}
+                      >
                         <option value="Facture">Facture</option>
                         <option value="Devis">Devis / Pro Forma</option>
                       </select>
@@ -1312,7 +1470,10 @@ export function UnifiedEntityCrudWorkspace({
                     <div>
                       <label className={labelCls}>Statut</label>
                       <select value={invStatus} onChange={(e) => setInvStatus(e.target.value)} className={inputCls}>
-                        {['Brouillon', 'Envoyée', 'Payée', 'Partielle', 'Annulée'].map((s) => (
+                        {(subTab === 'quotes'
+                          ? ['En attente', 'Envoyé', 'Accepté', "Sans suite (Client n'a pas acheté)", 'Converti en Facture']
+                          : ['Brouillon', 'Émise / À régler', 'Partielle', 'Payée', 'Annulée']
+                        ).map((s) => (
                           <option key={s} value={s}>{s}</option>
                         ))}
                       </select>

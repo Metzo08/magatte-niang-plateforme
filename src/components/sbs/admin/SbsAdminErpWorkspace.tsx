@@ -20,6 +20,7 @@ import {
   CheckCircle2,
   AlertCircle,
   RefreshCw,
+  FileCheck2,
 } from 'lucide-react';
 import { computeSbsErp, type SbsErpComputedReport } from '@/lib/sbsErpCalc';
 import type {
@@ -31,6 +32,10 @@ import { downloadSbsExcelWorkbook } from '@/lib/sbsExcelExport';
 import { fmtFCFA, MONTHS_FR } from './sbsFormat';
 import SbsDashboardTab, { type SbsAdminTabId } from './SbsDashboardTab';
 import { UnifiedEntityCrudWorkspace } from '@/components/entity-admin/UnifiedEntityCrudWorkspace';
+import {
+  EntityProfitabilityWorkspace,
+  type CatalogSeedItem,
+} from '@/components/entity-admin/EntityProfitabilityWorkspace';
 import SbsCatalogTab from './SbsCatalogTab';
 import SbsJournalierTab from './SbsJournalierTab';
 import SbsVentesLocationsTab from './SbsVentesLocationsTab';
@@ -56,7 +61,8 @@ interface WorkspacePayload {
 
 const NAV_TABS: { id: SbsAdminTabId; label: string; shortLabel: string; icon: React.ComponentType<any> }[] = [
   { id: 'dashboard', label: 'Tableau de bord', shortLabel: 'Dashboard', icon: LayoutDashboard },
-  { id: 'workspace', label: 'Clients, Photos & Factures', shortLabel: 'Clients/Factures', icon: FileSpreadsheet },
+  { id: 'devis-factures-charges', label: 'Devis, Factures & Charges', shortLabel: 'Devis / Factures', icon: FileCheck2 },
+  { id: 'workspace', label: 'Clients, Photos & Dossiers', shortLabel: 'Clients/Dossiers', icon: FileSpreadsheet },
   { id: 'catalog', label: 'Catalogue, Dimensions & Locations', shortLabel: 'Catalogue', icon: Boxes },
   { id: 'journalier', label: 'Suivi Journalier (1–31)', shortLabel: 'Journalier', icon: Calendar },
   { id: 'ventes', label: 'Ventes & Locations', shortLabel: 'Ventes', icon: ShoppingBag },
@@ -130,6 +136,23 @@ export default function SbsAdminErpWorkspace({ onLoggedOut }: { onLoggedOut: () 
     if (!config || !ledger) return null;
     return computeSbsErp(config, products, ledger);
   }, [config, products, ledger]);
+
+  const sbsCatalogItems: CatalogSeedItem[] = useMemo(() => {
+    return products.map((p) => {
+      const costRow = computed?.costRows.find((r) => r.productId === p.id || r.code === p.code);
+      return {
+        externalId: p.id,
+        ref: p.code,
+        name: `${p.name}${p.dimensions ? ` (${p.dimensions})` : ''}`,
+        category: p.family,
+        unit: p.unit || 'unité',
+        sellingPriceFCFA: Number(p.sellingPriceFCFA) || 0,
+        baseCostFCFA: Math.round(costRow?.materialCostPerUnit || 0),
+        logisticsCostFCFA: Math.round(costRow?.modCostPerUnit || 0),
+        extraCostFCFA: Math.round(costRow?.fixedCostPerUnit || 0),
+      };
+    });
+  }, [computed, products]);
 
   const handleSaveWorkspace = async () => {
     if (!config || !ledger) return;
@@ -492,6 +515,18 @@ export default function SbsAdminErpWorkspace({ onLoggedOut }: { onLoggedOut: () 
             computed={computed}
             ledger={ledger}
             onNavigate={(tab) => setActiveTab(tab)}
+          />
+        )}
+
+        {activeTab === 'devis-factures-charges' && (
+          <EntityProfitabilityWorkspace
+            entityId="sbs-industries"
+            initialView="overview"
+            catalogItems={sbsCatalogItems}
+            onSyncCatalogPrice={async (externalId, newSellingPrice) => {
+              const prod = products.find((p) => p.id === externalId);
+              if (prod) await handleApplyPriceToCatalog(prod, newSellingPrice);
+            }}
           />
         )}
 
