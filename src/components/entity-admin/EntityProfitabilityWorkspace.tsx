@@ -26,6 +26,7 @@ import {
   BarChart3,
 } from 'lucide-react';
 import type { WorkspaceItem } from './UnifiedEntityCrudWorkspace';
+import { AdminCompactModal } from './AdminCompactModal';
 
 export type ProfitabilityEntityId = 'p2m' | 'sbs-logistik' | 'sbs-industries';
 export type ProfitabilityView = 'overview' | 'costs' | 'quotes' | 'invoices' | 'expenses';
@@ -1362,6 +1363,9 @@ export function EntityProfitabilityWorkspace({
   const inputCls =
     'w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500';
   const labelCls = 'block text-[11px] font-semibold text-slate-300 mb-1';
+  const modalInputCls =
+    'w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500';
+  const modalLabelCls = 'block text-[11px] font-semibold text-slate-300 mb-0.5';
 
   return (
     <div className="space-y-5">
@@ -2458,563 +2462,646 @@ export function EntityProfitabilityWorkspace({
       )}
 
       {/* ==================== MODAL: PRIX DE REVIENT & VENTE ==================== */}
-      {costModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-2xl shadow-2xl">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800">
-              <h3 className="font-extrabold text-white text-sm">
-                {editingCost ? 'Modifier le matériel / tarif' : 'Nouveau matériel — Prix de revient & Prix de vente'}
-              </h3>
-              <button type="button" onClick={() => setCostModalOpen(false)} className="text-slate-400 hover:text-white">
-                <X className="w-4 h-4" />
-              </button>
+      <AdminCompactModal
+        open={costModalOpen}
+        onClose={() => setCostModalOpen(false)}
+        size="md"
+        title={
+          editingCost
+            ? 'Modifier le matériel / tarif'
+            : 'Nouveau matériel — Prix de revient & Prix de vente'
+        }
+      >
+        <form onSubmit={handleSaveCostItem} className="space-y-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label className={modalLabelCls}>Référence</label>
+              <input
+                value={cCode}
+                onChange={(e) => setCCode(e.target.value)}
+                className={modalInputCls}
+                placeholder="Auto ou P2M-..."
+              />
             </div>
-            <form onSubmit={handleSaveCostItem} className="p-5 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className={labelCls}>Référence</label>
-                  <input value={cCode} onChange={(e) => setCCode(e.target.value)} className={inputCls} placeholder="Auto ou P2M-..." />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className={labelCls}>Désignation exacte *</label>
-                  <input
-                    value={cName}
-                    onChange={(e) => setCName(e.target.value)}
-                    required
-                    className={inputCls}
-                    placeholder="Ex. Carreau Porcelaine 60x60 / Mitigeur / Grue 50T / Brique 15..."
-                  />
-                </div>
-              </div>
+            <div className="sm:col-span-2">
+              <label className={modalLabelCls}>Désignation exacte *</label>
+              <input
+                value={cName}
+                onChange={(e) => setCName(e.target.value)}
+                required
+                className={modalInputCls}
+                placeholder="Ex. Carreau Porcelaine 60x60 / Mitigeur / Grue 50T..."
+              />
+            </div>
+          </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label className={modalLabelCls}>Famille / Catégorie</label>
+              <select
+                value={cFamily}
+                onChange={(e) => setCFamily(e.target.value)}
+                className={modalInputCls}
+              >
+                {cfg.families.map((f) => (
+                  <option key={f} value={f}>
+                    {f}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={modalLabelCls}>Unité</label>
+              <select
+                value={cUnit}
+                onChange={(e) => setCUnit(e.target.value)}
+                className={modalInputCls}
+              >
+                {cfg.units.map((u) => (
+                  <option key={u} value={u}>
+                    {u}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 space-y-1.5">
+            <div className="text-[10px] font-mono uppercase text-amber-400 font-bold">
+              Décomposition du Prix de Revient Unitaire
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div>
+                <label className={modalLabelCls}>{cfg.baseCostLabel} (FCFA)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={cBaseCost}
+                  onChange={(e) => setCBaseCost(Number(e.target.value) || 0)}
+                  className={`${modalInputCls} font-mono`}
+                />
+              </div>
+              <div>
+                <label className={modalLabelCls}>{cfg.logisticsCostLabel} (FCFA)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={cLogisticsCost}
+                  onChange={(e) => setCLogisticsCost(Number(e.target.value) || 0)}
+                  className={`${modalInputCls} font-mono`}
+                />
+              </div>
+              <div>
+                <label className={modalLabelCls}>{cfg.extraCostLabel} (FCFA)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={cExtraCost}
+                  onChange={(e) => setCExtraCost(Number(e.target.value) || 0)}
+                  className={`${modalInputCls} font-mono`}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
+            <div>
+              <label className={modalLabelCls}>{cfg.sellingTitle} (FCFA) *</label>
+              <input
+                type="number"
+                min={0}
+                required
+                value={cSellingPrice}
+                onChange={(e) => setCSellingPrice(Number(e.target.value) || 0)}
+                className={`${modalInputCls} font-mono font-bold`}
+              />
+            </div>
+            <div className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs space-y-0.5">
+              <div className="flex justify-between">
+                <span className="text-slate-400">{cfg.unitCostTitle} :</span>
+                <span className="font-mono font-bold text-amber-300">
+                  {formatFCFA(cBaseCost + cLogisticsCost + cExtraCost)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Marge unitaire :</span>
+                <span
+                  className={`font-mono font-extrabold ${
+                    cSellingPrice - (cBaseCost + cLogisticsCost + cExtraCost) > 0
+                      ? 'text-emerald-400'
+                      : 'text-rose-400'
+                  }`}
+                >
+                  {formatFCFA(cSellingPrice - (cBaseCost + cLogisticsCost + cExtraCost))}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label className={modalLabelCls}>Notes / Fournisseur / Observation</label>
+            <input
+              value={cNotes}
+              onChange={(e) => setCNotes(e.target.value)}
+              className={modalInputCls}
+              placeholder="Optionnel"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2.5 border-t border-slate-800">
+            <button
+              type="button"
+              onClick={() => setCostModalOpen(false)}
+              className="px-3.5 py-1.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-300"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-bold ${cfg.accentBtn}`}
+            >
+              <Save className="w-3.5 h-3.5" />
+              {saving ? 'Enregistrement...' : 'Enregistrer'}
+            </button>
+          </div>
+        </form>
+      </AdminCompactModal>
+
+      {/* ==================== MODAL: DEVIS OU FACTURE (SÉPARÉS) ==================== */}
+      <AdminCompactModal
+        open={Boolean(docModalType)}
+        onClose={() => setDocModalType(null)}
+        size="lg"
+        title={
+          docModalType
+            ? `${editingDoc ? 'Modifier' : 'Créer'} — ${
+                docModalType === 'quote'
+                  ? 'DEVIS / PRO FORMA (Séparé des Factures)'
+                  : 'FACTURE FERME (Comptabilisée dans le Résultat)'
+              }`
+            : ''
+        }
+      >
+        {docModalType && (
+          <form onSubmit={handleSaveDoc} className="space-y-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div>
+                <label className={modalLabelCls}>Numéro (auto si vide)</label>
+                <input
+                  value={dCode}
+                  onChange={(e) => setDCode(e.target.value)}
+                  className={modalInputCls}
+                  placeholder="Auto"
+                />
+              </div>
+              <div>
+                <label className={modalLabelCls}>Date</label>
+                <input
+                  type="date"
+                  value={dDate}
+                  onChange={(e) => setDDate(e.target.value)}
+                  className={modalInputCls}
+                />
+              </div>
+              <div>
+                <label className={modalLabelCls}>Statut</label>
+                <select
+                  value={dStatus}
+                  onChange={(e) => setDStatus(e.target.value)}
+                  className={modalInputCls}
+                >
+                  {docModalType === 'quote'
+                    ? [
+                        'En attente',
+                        'Envoyé',
+                        'Accepté',
+                        "Sans suite (Client n'a pas acheté)",
+                        'Converti en Facture',
+                      ].map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))
+                    : ['Émise / À régler', 'Partielle', 'Payée', 'Annulée'].map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                </select>
+              </div>
+              <div>
+                <label className={modalLabelCls}>Client *</label>
+                <input
+                  value={dClientName}
+                  onChange={(e) => setDClientName(e.target.value)}
+                  required
+                  list={`prof-clients-${entityId}`}
+                  className={modalInputCls}
+                  placeholder="Nom client"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="sm:col-span-2">
+                <label className={modalLabelCls}>
+                  Objet du {docModalType === 'quote' ? 'devis' : 'facture'}
+                </label>
+                <input
+                  value={dTitle}
+                  onChange={(e) => setDTitle(e.target.value)}
+                  className={modalInputCls}
+                  placeholder="Ex. Fourniture carreaux & robinetterie villa Almadies"
+                />
+              </div>
+              <div>
+                <label className={modalLabelCls}>Téléphone / WhatsApp client</label>
+                <input
+                  value={dClientPhone}
+                  onChange={(e) => setDClientPhone(e.target.value)}
+                  className={modalInputCls}
+                  placeholder="+221 77 ..."
+                />
+              </div>
+            </div>
+
+            {docModalType === 'invoice' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
-                  <label className={labelCls}>Famille / Catégorie</label>
-                  <select value={cFamily} onChange={(e) => setCFamily(e.target.value)} className={inputCls}>
-                    {cfg.families.map((f) => (
-                      <option key={f} value={f}>{f}</option>
-                    ))}
+                  <label className={modalLabelCls}>Mode de règlement</label>
+                  <select
+                    value={dPaymentMethod}
+                    onChange={(e) => setDPaymentMethod(e.target.value)}
+                    className={modalInputCls}
+                  >
+                    {['Virement bancaire', 'Wave Business', 'Orange Money', 'Chèque', 'Espèces'].map(
+                      (m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      )
+                    )}
                   </select>
                 </div>
                 <div>
-                  <label className={labelCls}>Unité</label>
-                  <select value={cUnit} onChange={(e) => setCUnit(e.target.value)} className={inputCls}>
-                    {cfg.units.map((u) => (
-                      <option key={u} value={u}>{u}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
-                <div className="text-[11px] font-mono uppercase text-amber-400 font-bold">
-                  Décomposition du Prix de Revient Unitaire
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className={labelCls}>{cfg.baseCostLabel} (FCFA)</label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={cBaseCost}
-                      onChange={(e) => setCBaseCost(Number(e.target.value) || 0)}
-                      className={`${inputCls} font-mono`}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelCls}>{cfg.logisticsCostLabel} (FCFA)</label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={cLogisticsCost}
-                      onChange={(e) => setCLogisticsCost(Number(e.target.value) || 0)}
-                      className={`${inputCls} font-mono`}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelCls}>{cfg.extraCostLabel} (FCFA)</label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={cExtraCost}
-                      onChange={(e) => setCExtraCost(Number(e.target.value) || 0)}
-                      className={`${inputCls} font-mono`}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
-                <div>
-                  <label className={labelCls}>{cfg.sellingTitle} (FCFA) *</label>
+                  <label className={modalLabelCls}>Montant encaissé (FCFA)</label>
                   <input
                     type="number"
                     min={0}
-                    required
-                    value={cSellingPrice}
-                    onChange={(e) => setCSellingPrice(Number(e.target.value) || 0)}
-                    className={`${inputCls} font-mono font-bold`}
+                    value={dStatus === 'Payée' ? draftTTC : dAmountPaid}
+                    onChange={(e) => setDAmountPaid(Number(e.target.value) || 0)}
+                    disabled={dStatus === 'Payée'}
+                    className={`${modalInputCls} font-mono`}
                   />
                 </div>
-                <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs space-y-1">
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">{cfg.unitCostTitle} total :</span>
-                    <span className="font-mono font-bold text-amber-300">
-                      {formatFCFA(cBaseCost + cLogisticsCost + cExtraCost)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Marge unitaire :</span>
-                    <span
-                      className={`font-mono font-extrabold ${
-                        cSellingPrice - (cBaseCost + cLogisticsCost + cExtraCost) > 0
-                          ? 'text-emerald-400'
-                          : 'text-rose-400'
-                      }`}
-                    >
-                      {formatFCFA(cSellingPrice - (cBaseCost + cLogisticsCost + cExtraCost))}
-                    </span>
-                  </div>
-                </div>
               </div>
+            )}
 
-              <div>
-                <label className={labelCls}>Notes / Fournisseur / Observation</label>
-                <input value={cNotes} onChange={(e) => setCNotes(e.target.value)} className={inputCls} placeholder="Optionnel" />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
+            {/* Lines with Quick Article Selector */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className={modalLabelCls}>
+                  Lignes matériels / prestations (prix de revient 100 % interne)
+                </label>
                 <button
                   type="button"
-                  onClick={() => setCostModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300"
+                  onClick={() =>
+                    setDLines((prev) => [
+                      ...prev,
+                      { description: '', qty: 1, unit: cfg.units[0], unitCostFCFA: 0, unitPrice: 0 },
+                    ])
+                  }
+                  className="text-xs font-bold text-sky-400 hover:text-sky-300"
                 >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold ${cfg.accentBtn}`}
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  {saving ? 'Enregistrement...' : 'Enregistrer'}
+                  + Ajouter une ligne
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
 
-      {/* ==================== MODAL: DEVIS OU FACTURE (SÉPARÉS) ==================== */}
-      {docModalType && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-4xl max-h-[92vh] overflow-y-auto shadow-2xl">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800 sticky top-0 bg-slate-900 z-10">
-              <div>
-                <h3 className="font-extrabold text-white text-sm sm:text-base">
-                  {editingDoc ? 'Modifier' : 'Créer'} —{' '}
-                  {docModalType === 'quote'
-                    ? 'DEVIS / PRO FORMA (Séparé des Factures)'
-                    : 'FACTURE FERME (Comptabilisée dans le Résultat)'}
-                </h3>
-              </div>
-              <button type="button" onClick={() => setDocModalType(null)} className="text-slate-400 hover:text-white">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveDoc} className="p-5 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                <div>
-                  <label className={labelCls}>Numéro (auto si vide)</label>
-                  <input value={dCode} onChange={(e) => setDCode(e.target.value)} className={inputCls} placeholder="Auto" />
-                </div>
-                <div>
-                  <label className={labelCls}>Date</label>
-                  <input type="date" value={dDate} onChange={(e) => setDDate(e.target.value)} className={inputCls} />
-                </div>
-                <div>
-                  <label className={labelCls}>Statut</label>
-                  <select value={dStatus} onChange={(e) => setDStatus(e.target.value)} className={inputCls}>
-                    {docModalType === 'quote'
-                      ? [
-                          'En attente',
-                          'Envoyé',
-                          'Accepté',
-                          "Sans suite (Client n'a pas acheté)",
-                          'Converti en Facture',
-                        ].map((s) => <option key={s} value={s}>{s}</option>)
-                      : ['Émise / À régler', 'Partielle', 'Payée', 'Annulée'].map((s) => (
-                          <option key={s} value={s}>{s}</option>
-                        ))}
-                  </select>
-                </div>
-                <div>
-                  <label className={labelCls}>Client *</label>
-                  <input
-                    value={dClientName}
-                    onChange={(e) => setDClientName(e.target.value)}
-                    required
-                    list={`prof-clients-${entityId}`}
-                    className={inputCls}
-                    placeholder="Nom client"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2">
-                  <label className={labelCls}>Objet du {docModalType === 'quote' ? 'devis' : 'facture'}</label>
-                  <input
-                    value={dTitle}
-                    onChange={(e) => setDTitle(e.target.value)}
-                    className={inputCls}
-                    placeholder="Ex. Fourniture carreaux & robinetterie villa Almadies"
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>Téléphone / WhatsApp client</label>
-                  <input
-                    value={dClientPhone}
-                    onChange={(e) => setDClientPhone(e.target.value)}
-                    className={inputCls}
-                    placeholder="+221 77 ..."
-                  />
-                </div>
-              </div>
-
-              {docModalType === 'invoice' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className={labelCls}>Mode de règlement</label>
-                    <select value={dPaymentMethod} onChange={(e) => setDPaymentMethod(e.target.value)} className={inputCls}>
-                      {['Virement bancaire', 'Wave Business', 'Orange Money', 'Chèque', 'Espèces'].map((m) => (
-                        <option key={m} value={m}>{m}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className={labelCls}>Montant encaissé (FCFA)</label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={dStatus === 'Payée' ? draftTTC : dAmountPaid}
-                      onChange={(e) => setDAmountPaid(Number(e.target.value) || 0)}
-                      disabled={dStatus === 'Payée'}
-                      className={`${inputCls} font-mono`}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Lines with Quick Article Selector */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className={labelCls}>
-                    Lignes matériels / prestations (le prix de revient reste 100 % interne)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDLines((prev) => [
-                        ...prev,
-                        { description: '', qty: 1, unit: cfg.units[0], unitCostFCFA: 0, unitPrice: 0 },
-                      ])
-                    }
-                    className="text-xs font-bold text-sky-400 hover:text-sky-300"
-                  >
-                    + Ajouter une ligne
-                  </button>
-                </div>
-
-                {dLines.map((line, idx) => (
-                  <div
-                    key={idx}
-                    className="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5 space-y-2"
-                  >
-                    {unifiedArticles.length > 0 && (
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-mono text-slate-400 shrink-0">
-                          Pré-remplir :
-                        </span>
-                        <select
-                          value=""
-                          onChange={(e) => {
-                            if (e.target.value) applyArticleToLine(idx, e.target.value);
-                          }}
-                          className="w-full px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-[11px] text-sky-300"
-                        >
-                          <option value="">
-                            — Sélectionner un article ({unifiedArticles.length} dispo.) —
+              {dLines.map((line, idx) => (
+                <div
+                  key={idx}
+                  className="bg-slate-950/70 border border-slate-800 rounded-xl p-2 space-y-1.5"
+                >
+                  {unifiedArticles.length > 0 && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-mono text-slate-400 shrink-0">
+                        Pré-remplir :
+                      </span>
+                      <select
+                        value=""
+                        onChange={(e) => {
+                          if (e.target.value) applyArticleToLine(idx, e.target.value);
+                        }}
+                        className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[11px] text-sky-300"
+                      >
+                        <option value="">
+                          — Sélectionner un article ({unifiedArticles.length} dispo.) —
+                        </option>
+                        {unifiedArticles.map((art) => (
+                          <option key={art.key} value={art.key}>
+                            {art.ref ? `[${art.ref}] ` : ''}
+                            {art.name} — Vente: {formatFCFA(art.sellingPriceFCFA)} / Revient:{' '}
+                            {formatFCFA(art.unitCostFCFA)} ({art.unit})
                           </option>
-                          {unifiedArticles.map((art) => (
-                            <option key={art.key} value={art.key}>
-                              {art.ref ? `[${art.ref}] ` : ''}
-                              {art.name} — Vente: {formatFCFA(art.sellingPriceFCFA)} / Revient:{' '}
-                              {formatFCFA(art.unitCostFCFA)} ({art.unit})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
-                    <div className="grid grid-cols-12 gap-2 items-center">
-                      <div className="col-span-12 sm:col-span-4">
-                        <input
-                          value={line.description}
-                          onChange={(e) =>
-                            setDLines((prev) =>
-                              prev.map((l, i) => (i === idx ? { ...l, description: e.target.value } : l))
-                            )
-                          }
-                          placeholder="Désignation *"
-                          className={inputCls}
-                        />
-                      </div>
-                      <div className="col-span-3 sm:col-span-2">
-                        <input
-                          type="number"
-                          min={0.01}
-                          step="any"
-                          value={line.qty}
-                          onChange={(e) =>
-                            setDLines((prev) =>
-                              prev.map((l, i) => (i === idx ? { ...l, qty: Number(e.target.value) || 0 } : l))
-                            )
-                          }
-                          placeholder="Qté"
-                          title="Quantité"
-                          className={`${inputCls} font-mono`}
-                        />
-                      </div>
-                      <div className="col-span-3 sm:col-span-1">
-                        <input
-                          value={line.unit}
-                          onChange={(e) =>
-                            setDLines((prev) =>
-                              prev.map((l, i) => (i === idx ? { ...l, unit: e.target.value } : l))
-                            )
-                          }
-                          placeholder="Unité"
-                          className={inputCls}
-                        />
-                      </div>
-                      <div className="col-span-3 sm:col-span-2">
-                        <input
-                          type="number"
-                          min={0}
-                          value={line.unitCostFCFA}
-                          onChange={(e) =>
-                            setDLines((prev) =>
-                              prev.map((l, i) =>
-                                i === idx ? { ...l, unitCostFCFA: Number(e.target.value) || 0 } : l
-                              )
-                            )
-                          }
-                          placeholder="Revient U."
-                          title="Prix de revient unitaire (confidentiel interne)"
-                          className={`${inputCls} font-mono border-amber-500/40 text-amber-200`}
-                        />
-                      </div>
-                      <div className="col-span-3 sm:col-span-2">
-                        <input
-                          type="number"
-                          min={0}
-                          value={line.unitPrice}
-                          onChange={(e) =>
-                            setDLines((prev) =>
-                              prev.map((l, i) =>
-                                i === idx ? { ...l, unitPrice: Number(e.target.value) || 0 } : l
-                              )
-                            )
-                          }
-                          placeholder="Vente HT"
-                          title="Prix de vente unitaire HT"
-                          className={`${inputCls} font-mono`}
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
+                  <div className="grid grid-cols-12 gap-1.5 items-center">
+                    <div className="col-span-12 sm:col-span-4">
+                      <input
+                        value={line.description}
+                        onChange={(e) =>
                           setDLines((prev) =>
-                            prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev
+                            prev.map((l, i) => (i === idx ? { ...l, description: e.target.value } : l))
                           )
                         }
-                        className="col-span-12 sm:col-span-1 p-2 text-rose-400 hover:text-rose-300 flex justify-center"
-                        title="Retirer la ligne"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                        placeholder="Désignation *"
+                        className={modalInputCls}
+                      />
                     </div>
-                  </div>
-                ))}
-              </div>
-
-              <div>
-                <label className={labelCls}>Notes / Conditions (visibles sur le document client)</label>
-                <textarea rows={2} value={dNotes} onChange={(e) => setDNotes(e.target.value)} className={inputCls} />
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-4 bg-slate-950 border border-slate-800 rounded-xl p-3.5">
-                <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                  <input type="checkbox" checked={dApplyTva} onChange={(e) => setDApplyTva(e.target.checked)} />
-                  Appliquer TVA 18 % (SYSCOHADA)
-                </label>
-
-                <div className="flex flex-wrap items-center gap-5 text-xs">
-                  <div>
-                    <div className="text-[10px] text-amber-400 font-mono">COÛT REVIENT INTERNE</div>
-                    <div className="font-mono font-bold text-amber-300">{formatFCFA(draftCost)}</div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] text-sky-400 font-mono">MARGE DÉGAGÉE HT</div>
-                    <div
-                      className={`font-mono font-bold ${
-                        draftMargin >= 0 ? 'text-sky-300' : 'text-rose-400'
-                      }`}
+                    <div className="col-span-3 sm:col-span-2">
+                      <input
+                        type="number"
+                        min={0.01}
+                        step="any"
+                        value={line.qty}
+                        onChange={(e) =>
+                          setDLines((prev) =>
+                            prev.map((l, i) =>
+                              i === idx ? { ...l, qty: Number(e.target.value) || 0 } : l
+                            )
+                          )
+                        }
+                        placeholder="Qté"
+                        title="Quantité"
+                        className={`${modalInputCls} font-mono`}
+                      />
+                    </div>
+                    <div className="col-span-3 sm:col-span-1">
+                      <input
+                        value={line.unit}
+                        onChange={(e) =>
+                          setDLines((prev) =>
+                            prev.map((l, i) => (i === idx ? { ...l, unit: e.target.value } : l))
+                          )
+                        }
+                        placeholder="Unité"
+                        className={modalInputCls}
+                      />
+                    </div>
+                    <div className="col-span-3 sm:col-span-2">
+                      <input
+                        type="number"
+                        min={0}
+                        value={line.unitCostFCFA}
+                        onChange={(e) =>
+                          setDLines((prev) =>
+                            prev.map((l, i) =>
+                              i === idx ? { ...l, unitCostFCFA: Number(e.target.value) || 0 } : l
+                            )
+                          )
+                        }
+                        placeholder="Revient U."
+                        title="Prix de revient unitaire (confidentiel interne)"
+                        className={`${modalInputCls} font-mono border-amber-500/40 text-amber-200`}
+                      />
+                    </div>
+                    <div className="col-span-3 sm:col-span-2">
+                      <input
+                        type="number"
+                        min={0}
+                        value={line.unitPrice}
+                        onChange={(e) =>
+                          setDLines((prev) =>
+                            prev.map((l, i) =>
+                              i === idx ? { ...l, unitPrice: Number(e.target.value) || 0 } : l
+                            )
+                          )
+                        }
+                        placeholder="Vente HT"
+                        title="Prix de vente unitaire HT"
+                        className={`${modalInputCls} font-mono`}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDLines((prev) =>
+                          prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev
+                        )
+                      }
+                      className="col-span-12 sm:col-span-1 p-1.5 text-rose-400 hover:text-rose-300 flex justify-center"
+                      title="Retirer la ligne"
                     >
-                      {formatFCFA(draftMargin)}
-                    </div>
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
-                  <div className="text-right">
-                    <div className="text-slate-400">
-                      HT : {formatFCFA(draftHT)} {dApplyTva ? `· TVA : ${formatFCFA(draftTVA)}` : ''}
-                    </div>
-                    <div className="text-sm font-black text-emerald-400 font-mono">
-                      Total TTC : {formatFCFA(draftTTC)}
-                    </div>
+                </div>
+              ))}
+            </div>
+
+            <div>
+              <label className={modalLabelCls}>Notes / Conditions (visibles sur le document client)</label>
+              <textarea
+                rows={2}
+                value={dNotes}
+                onChange={(e) => setDNotes(e.target.value)}
+                className={modalInputCls}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-950 border border-slate-800 rounded-xl p-2.5">
+              <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={dApplyTva}
+                  onChange={(e) => setDApplyTva(e.target.checked)}
+                />
+                Appliquer TVA 18 % (SYSCOHADA)
+              </label>
+
+              <div className="flex flex-wrap items-center gap-4 text-xs">
+                <div>
+                  <div className="text-[10px] text-amber-400 font-mono">COÛT REVIENT</div>
+                  <div className="font-mono font-bold text-amber-300">{formatFCFA(draftCost)}</div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-sky-400 font-mono">MARGE HT</div>
+                  <div
+                    className={`font-mono font-bold ${
+                      draftMargin >= 0 ? 'text-sky-300' : 'text-rose-400'
+                    }`}
+                  >
+                    {formatFCFA(draftMargin)}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[11px] text-slate-400">
+                    HT : {formatFCFA(draftHT)} {dApplyTva ? `· TVA : ${formatFCFA(draftTVA)}` : ''}
+                  </div>
+                  <div className="text-sm font-black text-emerald-400 font-mono">
+                    Total TTC : {formatFCFA(draftTTC)}
                   </div>
                 </div>
               </div>
+            </div>
 
-              <datalist id={`prof-clients-${entityId}`}>
-                {clients.map((c) => (
-                  <option key={c.id} value={c.title} />
-                ))}
-              </datalist>
+            <datalist id={`prof-clients-${entityId}`}>
+              {clients.map((c) => (
+                <option key={c.id} value={c.title} />
+              ))}
+            </datalist>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setDocModalType(null)}
-                  className="px-4 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold ${cfg.accentBtn}`}
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  {saving ? 'Enregistrement...' : 'Enregistrer'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ==================== MODAL: CHARGE D'EXPLOITATION ==================== */}
-      {expenseModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-xl shadow-2xl">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800">
-              <h3 className="font-extrabold text-white text-sm">
-                {editingExpense ? 'Modifier la charge' : 'Nouvelle charge d’exploitation'}
-              </h3>
-              <button type="button" onClick={() => setExpenseModalOpen(false)} className="text-slate-400 hover:text-white">
-                <X className="w-4 h-4" />
+            <div className="flex justify-end gap-2 pt-2.5 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => setDocModalType(null)}
+                className="px-3.5 py-1.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-300"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-bold ${cfg.accentBtn}`}
+              >
+                <Save className="w-3.5 h-3.5" />
+                {saving ? 'Enregistrement...' : 'Enregistrer'}
               </button>
             </div>
-            <form onSubmit={handleSaveExpense} className="p-5 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className={labelCls}>Catégorie de charge *</label>
-                  <select value={eCategory} onChange={(e) => setECategory(e.target.value)} className={inputCls}>
-                    {cfg.expenseCategories.map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className={labelCls}>
-                    Préciser la charge {eCategory === 'Autre charge (à préciser)' ? '*' : '(détail)'}
-                  </label>
-                  <input
-                    value={eCustomLabel}
-                    onChange={(e) => setECustomLabel(e.target.value)}
-                    required={eCategory === 'Autre charge (à préciser)'}
-                    className={inputCls}
-                    placeholder="Ex. Woyofal showroom, Repas équipe, Loyer Mbao..."
-                  />
-                </div>
-              </div>
+          </form>
+        )}
+      </AdminCompactModal>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className={labelCls}>Montant (FCFA) *</label>
-                  <input
-                    type="number"
-                    min={1}
-                    required
-                    value={eAmount}
-                    onChange={(e) => setEAmount(Number(e.target.value) || 0)}
-                    className={`${inputCls} font-mono font-bold`}
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>Date</label>
-                  <input type="date" value={eDate} onChange={(e) => setEDate(e.target.value)} className={inputCls} />
-                </div>
-                <div>
-                  <label className={labelCls}>Mode de paiement</label>
-                  <select value={ePaymentMethod} onChange={(e) => setEPaymentMethod(e.target.value)} className={inputCls}>
-                    {['Espèces', 'Wave Business', 'Orange Money', 'Virement bancaire', 'Chèque'].map((m) => (
-                      <option key={m} value={m}>{m}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className={labelCls}>Fournisseur / Bénéficiaire</label>
-                  <input value={eVendor} onChange={(e) => setEVendor(e.target.value)} className={inputCls} placeholder="Ex. Senelec, Bailleur, Station..." />
-                </div>
-                <div>
-                  <label className={labelCls}>N° Reçu / Observations</label>
-                  <input value={eNotes} onChange={(e) => setENotes(e.target.value)} className={inputCls} placeholder="Facultatif" />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setExpenseModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold ${cfg.accentBtn}`}
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  {saving ? 'Enregistrement...' : 'Enregistrer la charge'}
-                </button>
-              </div>
-            </form>
+      {/* ==================== MODAL: CHARGE D'EXPLOITATION ==================== */}
+      <AdminCompactModal
+        open={expenseModalOpen}
+        onClose={() => setExpenseModalOpen(false)}
+        size="sm"
+        title={editingExpense ? 'Modifier la charge' : 'Nouvelle charge d’exploitation'}
+      >
+        <form onSubmit={handleSaveExpense} className="space-y-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label className={modalLabelCls}>Catégorie de charge *</label>
+              <select
+                value={eCategory}
+                onChange={(e) => setECategory(e.target.value)}
+                className={modalInputCls}
+              >
+                {cfg.expenseCategories.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={modalLabelCls}>
+                Préciser la charge {eCategory === 'Autre charge (à préciser)' ? '*' : '(détail)'}
+              </label>
+              <input
+                value={eCustomLabel}
+                onChange={(e) => setECustomLabel(e.target.value)}
+                required={eCategory === 'Autre charge (à préciser)'}
+                className={modalInputCls}
+                placeholder="Ex. Woyofal showroom, Repas équipe..."
+              />
+            </div>
           </div>
-        </div>
-      )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div>
+              <label className={modalLabelCls}>Montant (FCFA) *</label>
+              <input
+                type="number"
+                min={1}
+                required
+                value={eAmount}
+                onChange={(e) => setEAmount(Number(e.target.value) || 0)}
+                className={`${modalInputCls} font-mono font-bold`}
+              />
+            </div>
+            <div>
+              <label className={modalLabelCls}>Date</label>
+              <input
+                type="date"
+                value={eDate}
+                onChange={(e) => setEDate(e.target.value)}
+                className={modalInputCls}
+              />
+            </div>
+            <div>
+              <label className={modalLabelCls}>Mode de paiement</label>
+              <select
+                value={ePaymentMethod}
+                onChange={(e) => setEPaymentMethod(e.target.value)}
+                className={modalInputCls}
+              >
+                {['Espèces', 'Wave Business', 'Orange Money', 'Virement bancaire', 'Chèque'].map(
+                  (m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  )
+                )}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label className={modalLabelCls}>Fournisseur / Bénéficiaire</label>
+              <input
+                value={eVendor}
+                onChange={(e) => setEVendor(e.target.value)}
+                className={modalInputCls}
+                placeholder="Ex. Senelec, Bailleur..."
+              />
+            </div>
+            <div>
+              <label className={modalLabelCls}>N° Reçu / Observations</label>
+              <input
+                value={eNotes}
+                onChange={(e) => setENotes(e.target.value)}
+                className={modalInputCls}
+                placeholder="Facultatif"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2.5 border-t border-slate-800">
+            <button
+              type="button"
+              onClick={() => setExpenseModalOpen(false)}
+              className="px-3.5 py-1.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-300"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-bold ${cfg.accentBtn}`}
+            >
+              <Save className="w-3.5 h-3.5" />
+              {saving ? 'Enregistrement...' : 'Enregistrer la charge'}
+            </button>
+          </div>
+        </form>
+      </AdminCompactModal>
 
       {/* ==================== MODAL: CONFIRM DELETE ==================== */}
-      {deleteTarget && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4">
-            <h3 className="font-extrabold text-white text-sm">Confirmer la suppression</h3>
+      <AdminCompactModal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        size="sm"
+        title="Confirmer la suppression"
+      >
+        {deleteTarget && (
+          <div className="space-y-4">
             <p className="text-xs text-slate-300">
               Supprimer définitivement <strong>« {deleteTarget.title} »</strong> ({deleteTarget.code}) ?
             </p>
@@ -3022,7 +3109,7 @@ export function EntityProfitabilityWorkspace({
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300"
+                className="px-3.5 py-1.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-300"
               >
                 Annuler
               </button>
@@ -3030,14 +3117,14 @@ export function EntityProfitabilityWorkspace({
                 type="button"
                 onClick={confirmDelete}
                 disabled={saving}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white"
+                className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white"
               >
                 {saving ? 'Suppression...' : 'Supprimer'}
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </AdminCompactModal>
     </div>
   );
 }

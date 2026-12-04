@@ -13,6 +13,7 @@ import {
 } from '@/components/entity-admin/EntityProfitabilityWorkspace';
 import { ImageUploadField } from '@/components/entity-admin/ImageUploadField';
 import { ConfirmDeleteModal } from '@/components/entity-admin/ConfirmDeleteModal';
+import { AdminCompactModal } from '@/components/entity-admin/AdminCompactModal';
 import {
   defaultAlertThreshold,
   extractP2mStock,
@@ -649,12 +650,21 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                 </button>
               </div>
 
-              {showProdForm && (
+              <AdminCompactModal
+                open={showProdForm}
+                onClose={() => {
+                  setShowProdForm(false);
+                  setEditingProd(null);
+                }}
+                size="md"
+                title={editingProd ? `Modifier ${editingProd.ref}` : 'Nouveau produit catalogue P2M'}
+                subtitle="Synchronisé en direct avec /catalogue et /entites/p2m"
+              >
                 <form
                   onSubmit={handleSaveProduct}
-                  className="bg-slate-900 border border-sky-500/30 rounded-2xl p-5 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs"
+                  className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"
                 >
-                  <div className="md:col-span-3">
+                  <div className="sm:col-span-2">
                     <label className="block text-[11px] font-mono text-sky-300 font-bold mb-1">
                       Bloc Showroom &amp; Règle de Stock Automatique
                     </label>
@@ -710,78 +720,96 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                           }));
                         }
                       }}
-                      className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-sky-500/40 text-white font-semibold"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-sky-500/40 text-white font-semibold"
                     >
                       <option value="carrelage">
-                        Bloc 01 · Carrelage (Stock en m² · Alerte automatique ≤ 200 m²)
+                        Bloc 01 · Carrelage (Stock en m² · Alerte ≤ 200 m²)
                       </option>
                       <option value="sanitaire">
-                        Bloc 02 · Sanitaire : WC, Lavabos, Vasques, Éviers (Stock en produits · Alerte ≤ 10)
+                        Bloc 02 · Sanitaire : WC, Lavabos, Vasques (Stock pièces · Alerte ≤ 10)
                       </option>
                       <option value="robinetterie">
-                        Bloc 03 · Robinetterie &amp; Accessoires : Robinets, Poignées, Colonnes (Stock en produits · Alerte ≤ 10)
+                        Bloc 03 · Robinetterie &amp; Accessoires (Stock pièces · Alerte ≤ 10)
                       </option>
                       <option value="faience">
-                        Bloc 04 · Faïence &amp; Mosaïque (Stock en m² · Alerte automatique ≤ 200 m²)
+                        Bloc 04 · Faïence &amp; Mosaïque (Stock en m² · Alerte ≤ 200 m²)
                       </option>
                     </select>
                   </div>
 
-                  <input
-                    type="text"
-                    required
-                    placeholder="Référence *"
-                    value={prodForm.ref}
-                    onChange={(e) => setProdForm((p) => ({ ...p, ref: e.target.value }))}
-                    className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono"
-                  />
-                  <input
-                    type="text"
-                    required
-                    placeholder="Nom du produit *"
-                    value={prodForm.name}
-                    onChange={(e) => setProdForm((p) => ({ ...p, name: e.target.value }))}
-                    className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"
-                  />
-                  <input
-                    type="text"
-                    required
-                    placeholder="Marque *"
-                    value={prodForm.brand}
-                    onChange={(e) => setProdForm((p) => ({ ...p, brand: e.target.value }))}
-                    className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"
-                  />
-                  <input
-                    type="text"
-                    required
-                    placeholder="Catégorie"
-                    value={prodForm.category}
-                    onChange={(e) => setProdForm((p) => ({ ...p, category: e.target.value }))}
-                    className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Dimensions (ex: 60×120 cm)"
-                    value={prodForm.dimensions}
-                    onChange={(e) => setProdForm((p) => ({ ...p, dimensions: e.target.value }))}
-                    className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    placeholder="Prix vente FCFA"
-                    value={prodForm.indicativePriceFCFA}
-                    onChange={(e) =>
-                      setProdForm((p) => ({
-                        ...p,
-                        indicativePriceFCFA: Number(e.target.value) || 0,
-                      }))
-                    }
-                    className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono"
-                  />
                   <div>
-                    <label className="block text-[10px] font-mono text-emerald-300 mb-1">
-                      Quantité en stock ({prodForm.stockKind === 'carreaux_m2' ? 'm²' : 'produits'})
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Référence *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="P2M-..."
+                      value={prodForm.ref}
+                      onChange={(e) => setProdForm((p) => ({ ...p, ref: e.target.value }))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Nom du produit *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ex: Carreau Grès Cérame..."
+                      value={prodForm.name}
+                      onChange={(e) => setProdForm((p) => ({ ...p, name: e.target.value }))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Marque *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Marque"
+                      value={prodForm.brand}
+                      onChange={(e) => setProdForm((p) => ({ ...p, brand: e.target.value }))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Catégorie *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Catégorie"
+                      value={prodForm.category}
+                      onChange={(e) => setProdForm((p) => ({ ...p, category: e.target.value }))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Dimensions</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: 60×120 cm"
+                      value={prodForm.dimensions}
+                      onChange={(e) => setProdForm((p) => ({ ...p, dimensions: e.target.value }))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Prix vente (FCFA)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      placeholder="Prix vente FCFA"
+                      value={prodForm.indicativePriceFCFA}
+                      onChange={(e) =>
+                        setProdForm((p) => ({
+                          ...p,
+                          indicativePriceFCFA: Number(e.target.value) || 0,
+                        }))
+                      }
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-mono text-emerald-300 mb-0.5">
+                      Stock ({prodForm.stockKind === 'carreaux_m2' ? 'm²' : 'produits'})
                     </label>
                     <input
                       type="number"
@@ -791,12 +819,12 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                       onChange={(e) =>
                         setProdForm((p) => ({ ...p, stockQty: Math.max(0, Number(e.target.value) || 0) }))
                       }
-                      className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-emerald-500/40 text-emerald-300 font-mono font-bold"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-emerald-500/40 text-emerald-300 font-mono font-bold"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-mono text-amber-300 mb-1">
-                      Seuil d&apos;alerte ({prodForm.stockKind === 'carreaux_m2' ? 'm²' : 'produits'})
+                    <label className="block text-[10px] font-mono text-amber-300 mb-0.5">
+                      Seuil alerte ({prodForm.stockKind === 'carreaux_m2' ? 'm²' : 'produits'})
                     </label>
                     <input
                       type="number"
@@ -811,50 +839,61 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                           ),
                         }))
                       }
-                      className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-amber-500/40 text-amber-300 font-mono font-bold"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-amber-500/40 text-amber-300 font-mono font-bold"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-mono text-slate-400 mb-1">
-                      Unité &amp; Disponibilité
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        placeholder="Unité (m², pièce...)"
-                        value={prodForm.unit}
-                        onChange={(e) => setProdForm((p) => ({ ...p, unit: e.target.value }))}
-                        className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"
-                      />
-                      <select
-                        value={prodForm.availability}
-                        onChange={(e) => setProdForm((p) => ({ ...p, availability: e.target.value }))}
-                        className="px-2 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"
-                      >
-                        <option value="En stock">En stock</option>
-                        <option value="Sur commande">Sur commande</option>
-                        <option value="Stock limité">Stock limité</option>
-                        <option value="Rupture">Rupture</option>
-                      </select>
-                    </div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Unité</label>
+                    <input
+                      type="text"
+                      placeholder="Unité (m², pièce...)"
+                      value={prodForm.unit}
+                      onChange={(e) => setProdForm((p) => ({ ...p, unit: e.target.value }))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
+                    />
                   </div>
-                  <div className="md:col-span-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Disponibilité</label>
+                    <select
+                      value={prodForm.availability}
+                      onChange={(e) => setProdForm((p) => ({ ...p, availability: e.target.value }))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
+                    >
+                      <option value="En stock">En stock</option>
+                      <option value="Sur commande">Sur commande</option>
+                      <option value="Stock limité">Stock limité</option>
+                      <option value="Rupture">Rupture</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
                     <ImageUploadField
-                      label="Photo du produit P2M (synchronisée en direct sur /catalogue et /entites/p2m)"
+                      label="Photo du produit P2M"
                       value={prodForm.imageUrl}
                       onChange={(url) => setProdForm((p) => ({ ...p, imageUrl: url }))}
                       onNotify={notify}
                     />
                   </div>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center justify-center gap-1.5"
-                  >
-                    <Check className="w-4 h-4" />
-                    <span>{editingProd ? 'Enregistrer modifications' : 'Créer produit'}</span>
-                  </button>
+                  <div className="sm:col-span-2 flex justify-end gap-2 pt-2.5 border-t border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowProdForm(false);
+                        setEditingProd(null);
+                      }}
+                      className="px-3.5 py-1.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-300"
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold inline-flex items-center gap-1.5"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>{editingProd ? 'Enregistrer' : 'Créer produit'}</span>
+                    </button>
+                  </div>
                 </form>
-              )}
+              </AdminCompactModal>
 
               <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-x-auto">
                 <table className="w-full text-xs text-left">

@@ -21,6 +21,7 @@ import {
   ArrowRightCircle,
   FileCheck2,
 } from 'lucide-react';
+import { AdminCompactModal } from './AdminCompactModal';
 
 export type UnifiedEntityId =
   | 'serma-btp'
@@ -758,6 +759,9 @@ export function UnifiedEntityCrudWorkspace({
   const inputCls =
     'w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500';
   const labelCls = 'block text-xs font-semibold text-slate-300 mb-1';
+  const modalInputCls =
+    'w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500';
+  const modalLabelCls = 'block text-[11px] font-semibold text-slate-300 mb-0.5';
 
   return (
     <div className={compact ? 'space-y-4' : 'space-y-5'}>
@@ -1262,395 +1266,391 @@ export function UnifiedEntityCrudWorkspace({
       </div>
 
       {/* Create / Edit Modal */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800">
-              <h3 className="font-extrabold text-white text-sm sm:text-base">
-                {editingItem ? 'Modifier' : 'Ajouter'} —{' '}
-                {subTab === 'records'
-                  ? meta.recordLabel
-                  : subTab === 'clients'
-                  ? 'Client'
-                  : subTab === 'photos'
-                  ? 'Photo / Média'
-                  : subTab === 'quotes'
-                  ? 'Devis / Pro Forma (Hors CA)'
-                  : 'Facture SYSCOHADA'}
-              </h3>
-              <button
-                onClick={() => setModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSave} className="p-5 space-y-4">
-              {subTab === 'records' && (
-                <>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="sm:col-span-2">
-                      <label className={labelCls}>Titre / Intitulé *</label>
-                      <input value={recTitle} onChange={(e) => setRecTitle(e.target.value)} required className={inputCls} placeholder="Ex. Étude structurelle R+5 Almadies" />
-                    </div>
-                    <div>
-                      <label className={labelCls}>Référence (auto si vide)</label>
-                      <input value={recCode} onChange={(e) => setRecCode(e.target.value)} className={inputCls} placeholder="Auto" />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className={labelCls}>Catégorie</label>
-                      <select value={recCategory} onChange={(e) => setRecCategory(e.target.value)} className={inputCls}>
-                        {meta.categories.map((c) => <option key={c} value={c}>{c}</option>)}
-                      </select>
-                    </div>
-                    <div>
-                      <label className={labelCls}>Statut</label>
-                      <select value={recStatus} onChange={(e) => setRecStatus(e.target.value)} className={inputCls}>
-                        {['À traiter', 'En cours', 'Validé', 'Transmis', 'Clôturé'].map((s) => (
-                          <option key={s} value={s}>{s}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                      <label className={labelCls}>Client / Bénéficiaire</label>
-                      <input value={recClient} onChange={(e) => setRecClient(e.target.value)} className={inputCls} placeholder="Nom client ou société" list={`clients-list-${entityId}`} />
-                    </div>
-                    <div>
-                      <label className={labelCls}>Localisation</label>
-                      <input value={recLocation} onChange={(e) => setRecLocation(e.target.value)} className={inputCls} placeholder="Dakar, Diamniadio..." />
-                    </div>
-                    <div>
-                      <label className={labelCls}>Montant estimé (FCFA)</label>
-                      <input type="number" min={0} value={recAmount} onChange={(e) => setRecAmount(e.target.value)} className={inputCls} />
-                    </div>
-                  </div>
-                  <div>
-                    <label className={labelCls}>Photo jointe (optionnel)</label>
-                    <div className="flex items-center gap-2">
-                      <input value={recPhotoUrl} onChange={(e) => setRecPhotoUrl(e.target.value)} className={inputCls} placeholder="URL image ou cliquez sur Importer" />
-                      <label className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-emerald-300 cursor-pointer shrink-0 border border-slate-700">
-                        {uploading ? '...' : 'Importer'}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(ev) => {
-                            const f = ev.target.files?.[0];
-                            if (f) handleUploadPhotoFile(f, setRecPhotoUrl);
-                          }}
-                        />
-                      </label>
-                    </div>
-                  </div>
-                  <div>
-                    <label className={labelCls}>Notes / Observations techniques</label>
-                    <textarea rows={3} value={recNotes} onChange={(e) => setRecNotes(e.target.value)} className={inputCls} />
-                  </div>
-                </>
-              )}
-
-              {subTab === 'clients' && (
-                <>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className={labelCls}>Nom complet / Contact *</label>
-                      <input value={cliName} onChange={(e) => setCliName(e.target.value)} required className={inputCls} placeholder="Ex. M. Moussa Diop" />
-                    </div>
-                    <div>
-                      <label className={labelCls}>Société / Organisation</label>
-                      <input value={cliCompany} onChange={(e) => setCliCompany(e.target.value)} className={inputCls} placeholder="Ex. Immobilière Dakar SA" />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className={labelCls}>Téléphone</label>
-                      <input value={cliPhone} onChange={(e) => setCliPhone(e.target.value)} className={inputCls} placeholder="+221 77 ..." />
-                    </div>
-                    <div>
-                      <label className={labelCls}>Email</label>
-                      <input type="email" value={cliEmail} onChange={(e) => setCliEmail(e.target.value)} className={inputCls} placeholder="client@domaine.sn" />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                      <label className={labelCls}>Ville / Adresse</label>
-                      <input value={cliCity} onChange={(e) => setCliCity(e.target.value)} className={inputCls} />
-                    </div>
-                    <div>
-                      <label className={labelCls}>NINEA / RC</label>
-                      <input value={cliNinea} onChange={(e) => setCliNinea(e.target.value)} className={inputCls} />
-                    </div>
-                    <div>
-                      <label className={labelCls}>Catégorie</label>
-                      <select value={cliCategory} onChange={(e) => setCliCategory(e.target.value)} className={inputCls}>
-                        {['Entreprise BTP', 'Particulier', 'Institution / État', 'Promoteur Immobilier', 'Partenaire'].map((c) => (
-                          <option key={c} value={c}>{c}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <div>
-                    <label className={labelCls}>Notes</label>
-                    <textarea rows={2} value={cliNotes} onChange={(e) => setCliNotes(e.target.value)} className={inputCls} />
-                  </div>
-                </>
-              )}
-
-              {subTab === 'photos' && (
-                <>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className={labelCls}>Titre de la photo *</label>
-                      <input value={phoTitle} onChange={(e) => setPhoTitle(e.target.value)} required className={inputCls} placeholder="Ex. Coulage dalle R+4 Almadies" />
-                    </div>
-                    <div>
-                      <label className={labelCls}>Catégorie</label>
-                      <select value={phoCategory} onChange={(e) => setPhoCategory(e.target.value)} className={inputCls}>
-                        {PHOTO_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                      </select>
-                    </div>
-                  </div>
-                  <div>
-                    <label className={labelCls}>Fichier image *</label>
-                    <div className="flex items-center gap-2">
-                      <input value={phoUrl} onChange={(e) => setPhoUrl(e.target.value)} className={inputCls} placeholder="Téléversez une image ou collez un lien" />
-                      <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white cursor-pointer shrink-0">
-                        <Upload className="w-3.5 h-3.5" />
-                        {uploading ? 'Envoi...' : 'Choisir photo'}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(ev) => {
-                            const f = ev.target.files?.[0];
-                            if (f) handleUploadPhotoFile(f, setPhoUrl);
-                          }}
-                        />
-                      </label>
-                    </div>
-                    {phoUrl && (
-                      <img src={phoUrl} alt="Aperçu" className="mt-2 h-36 rounded-xl object-cover border border-slate-700" />
-                    )}
-                  </div>
-                  <div>
-                    <label className={labelCls}>Description</label>
-                    <textarea rows={2} value={phoDescription} onChange={(e) => setPhoDescription(e.target.value)} className={inputCls} />
-                  </div>
-                  <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                    <input type="checkbox" checked={phoPublished} onChange={(e) => setPhoPublished(e.target.checked)} />
-                    Visible dans la galerie de l’entité
-                  </label>
-                </>
-              )}
-
-              {(subTab === 'quotes' || subTab === 'invoices') && (
-                <>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                      <label className={labelCls}>Type de document</label>
-                      <select
-                        value={subTab === 'quotes' ? 'Devis' : invDocType}
-                        disabled={subTab === 'quotes'}
-                        onChange={(e) => setInvDocType(e.target.value as 'Facture' | 'Devis')}
-                        className={inputCls}
-                      >
-                        <option value="Facture">Facture</option>
-                        <option value="Devis">Devis / Pro Forma</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className={labelCls}>Numéro (auto si vide)</label>
-                      <input value={invCode} onChange={(e) => setInvCode(e.target.value)} className={inputCls} placeholder="Auto" />
-                    </div>
-                    <div>
-                      <label className={labelCls}>Statut</label>
-                      <select value={invStatus} onChange={(e) => setInvStatus(e.target.value)} className={inputCls}>
-                        {(subTab === 'quotes'
-                          ? ['En attente', 'Envoyé', 'Accepté', "Sans suite (Client n'a pas acheté)", 'Converti en Facture']
-                          : ['Brouillon', 'Émise / À régler', 'Partielle', 'Payée', 'Annulée']
-                        ).map((s) => (
-                          <option key={s} value={s}>{s}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className={labelCls}>Client *</label>
-                      <input
-                        value={invClientName}
-                        onChange={(e) => setInvClientName(e.target.value)}
-                        required
-                        list={`clients-list-${entityId}`}
-                        className={inputCls}
-                        placeholder="Sélectionnez ou saisissez un client"
-                      />
-                    </div>
-                    <div>
-                      <label className={labelCls}>Téléphone client</label>
-                      <input value={invClientPhone} onChange={(e) => setInvClientPhone(e.target.value)} className={inputCls} placeholder="+221 77 ..." />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className={labelCls}>Objet de la facture / devis</label>
-                      <input value={invTitle} onChange={(e) => setInvTitle(e.target.value)} className={inputCls} placeholder="Ex. Étude géotechnique & essais béton" />
-                    </div>
-                    <div>
-                      <label className={labelCls}>Mode de règlement</label>
-                      <select value={invPaymentMethod} onChange={(e) => setInvPaymentMethod(e.target.value)} className={inputCls}>
-                        {['Virement bancaire', 'Wave Business', 'Orange Money', 'Chèque', 'Espèces'].map((m) => (
-                          <option key={m} value={m}>{m}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Invoice lines */}
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <label className={labelCls}>Lignes de prestation *</label>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setInvLines((prev) => [...prev, { description: '', qty: 1, unit: 'Unité', unitPrice: 0 }])
-                        }
-                        className="text-xs font-bold text-emerald-400 hover:text-emerald-300"
-                      >
-                        + Ajouter une ligne
-                      </button>
-                    </div>
-                    {invLines.map((line, idx) => (
-                      <div key={idx} className="grid grid-cols-12 gap-2 items-center">
-                        <input
-                          value={line.description}
-                          onChange={(e) =>
-                            setInvLines((prev) =>
-                              prev.map((l, i) => (i === idx ? { ...l, description: e.target.value } : l))
-                            )
-                          }
-                          placeholder="Désignation"
-                          className={`${inputCls} col-span-5`}
-                        />
-                        <input
-                          type="number"
-                          min={1}
-                          value={line.qty}
-                          onChange={(e) =>
-                            setInvLines((prev) =>
-                              prev.map((l, i) => (i === idx ? { ...l, qty: Number(e.target.value) || 0 } : l))
-                            )
-                          }
-                          placeholder="Qté"
-                          className={`${inputCls} col-span-2`}
-                        />
-                        <input
-                          value={line.unit}
-                          onChange={(e) =>
-                            setInvLines((prev) =>
-                              prev.map((l, i) => (i === idx ? { ...l, unit: e.target.value } : l))
-                            )
-                          }
-                          placeholder="Unité"
-                          className={`${inputCls} col-span-2`}
-                        />
-                        <input
-                          type="number"
-                          min={0}
-                          value={line.unitPrice}
-                          onChange={(e) =>
-                            setInvLines((prev) =>
-                              prev.map((l, i) => (i === idx ? { ...l, unitPrice: Number(e.target.value) || 0 } : l))
-                            )
-                          }
-                          placeholder="P.U."
-                          className={`${inputCls} col-span-2`}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setInvLines((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev))}
-                          className="col-span-1 p-2 text-rose-400 hover:text-rose-300"
-                          title="Retirer la ligne"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-950 border border-slate-800 rounded-xl p-3">
-                    <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                      <input type="checkbox" checked={invApplyTva} onChange={(e) => setInvApplyTva(e.target.checked)} />
-                      Appliquer TVA 18 % (SYSCOHADA)
-                    </label>
-                    <div className="text-right text-xs space-y-0.5">
-                      <div className="text-slate-400">HT : {formatFCFA(subtotalDraft)}</div>
-                      {invApplyTva && <div className="text-slate-400">TVA 18 % : {formatFCFA(tvaDraft)}</div>}
-                      <div className="text-sm font-black text-emerald-400">Total TTC : {formatFCFA(ttcDraft)}</div>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              <datalist id={`clients-list-${entityId}`}>
-                {clients.map((c) => (
-                  <option key={c.id} value={c.title} />
-                ))}
-              </datalist>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving || uploading}
-                  className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold text-white ${meta.accent} disabled:opacity-50`}
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  {saving ? 'Enregistrement...' : editingItem ? 'Enregistrer les modifications' : 'Créer'}
-                </button>
+      <AdminCompactModal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        size={subTab === 'quotes' || subTab === 'invoices' ? 'lg' : 'md'}
+        title={`${editingItem ? 'Modifier' : 'Ajouter'} — ${
+          subTab === 'records'
+            ? meta.recordLabel
+            : subTab === 'clients'
+            ? 'Client'
+            : subTab === 'photos'
+            ? 'Photo / Média'
+            : subTab === 'quotes'
+            ? 'Devis / Pro Forma (Hors CA)'
+            : 'Facture SYSCOHADA'
+        }`}
+      >
+        <form onSubmit={handleSave} className="space-y-2.5">
+          {subTab === 'records' && (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="sm:col-span-2">
+                  <label className={modalLabelCls}>Titre / Intitulé *</label>
+                  <input value={recTitle} onChange={(e) => setRecTitle(e.target.value)} required className={modalInputCls} placeholder="Ex. Étude structurelle R+5 Almadies" />
+                </div>
+                <div>
+                  <label className={modalLabelCls}>Référence (auto si vide)</label>
+                  <input value={recCode} onChange={(e) => setRecCode(e.target.value)} className={modalInputCls} placeholder="Auto" />
+                </div>
               </div>
-            </form>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className={modalLabelCls}>Catégorie</label>
+                  <select value={recCategory} onChange={(e) => setRecCategory(e.target.value)} className={modalInputCls}>
+                    {meta.categories.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className={modalLabelCls}>Statut</label>
+                  <select value={recStatus} onChange={(e) => setRecStatus(e.target.value)} className={modalInputCls}>
+                    {['À traiter', 'En cours', 'Validé', 'Transmis', 'Clôturé'].map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className={modalLabelCls}>Client / Bénéficiaire</label>
+                  <input value={recClient} onChange={(e) => setRecClient(e.target.value)} className={modalInputCls} placeholder="Nom client ou société" list={`clients-list-${entityId}`} />
+                </div>
+                <div>
+                  <label className={modalLabelCls}>Localisation</label>
+                  <input value={recLocation} onChange={(e) => setRecLocation(e.target.value)} className={modalInputCls} placeholder="Dakar, Diamniadio..." />
+                </div>
+                <div>
+                  <label className={modalLabelCls}>Montant estimé (FCFA)</label>
+                  <input type="number" min={0} value={recAmount} onChange={(e) => setRecAmount(e.target.value)} className={modalInputCls} />
+                </div>
+              </div>
+              <div>
+                <label className={modalLabelCls}>Photo jointe (optionnel)</label>
+                <div className="flex items-center gap-2">
+                  <input value={recPhotoUrl} onChange={(e) => setRecPhotoUrl(e.target.value)} className={modalInputCls} placeholder="URL image ou cliquez sur Importer" />
+                  <label className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-emerald-300 cursor-pointer shrink-0 border border-slate-700">
+                    {uploading ? '...' : 'Importer'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(ev) => {
+                        const f = ev.target.files?.[0];
+                        if (f) handleUploadPhotoFile(f, setRecPhotoUrl);
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+              <div>
+                <label className={modalLabelCls}>Notes / Observations techniques</label>
+                <textarea rows={2} value={recNotes} onChange={(e) => setRecNotes(e.target.value)} className={modalInputCls} />
+              </div>
+            </>
+          )}
+
+          {subTab === 'clients' && (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className={modalLabelCls}>Nom complet / Contact *</label>
+                  <input value={cliName} onChange={(e) => setCliName(e.target.value)} required className={modalInputCls} placeholder="Ex. M. Moussa Diop" />
+                </div>
+                <div>
+                  <label className={modalLabelCls}>Société / Organisation</label>
+                  <input value={cliCompany} onChange={(e) => setCliCompany(e.target.value)} className={modalInputCls} placeholder="Ex. Immobilière Dakar SA" />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className={modalLabelCls}>Téléphone</label>
+                  <input value={cliPhone} onChange={(e) => setCliPhone(e.target.value)} className={modalInputCls} placeholder="+221 77 ..." />
+                </div>
+                <div>
+                  <label className={modalLabelCls}>Email</label>
+                  <input type="email" value={cliEmail} onChange={(e) => setCliEmail(e.target.value)} className={modalInputCls} placeholder="client@domaine.sn" />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className={modalLabelCls}>Ville / Adresse</label>
+                  <input value={cliCity} onChange={(e) => setCliCity(e.target.value)} className={modalInputCls} />
+                </div>
+                <div>
+                  <label className={modalLabelCls}>NINEA / RC</label>
+                  <input value={cliNinea} onChange={(e) => setCliNinea(e.target.value)} className={modalInputCls} />
+                </div>
+                <div>
+                  <label className={modalLabelCls}>Catégorie</label>
+                  <select value={cliCategory} onChange={(e) => setCliCategory(e.target.value)} className={modalInputCls}>
+                    {['Entreprise BTP', 'Particulier', 'Institution / État', 'Promoteur Immobilier', 'Partenaire'].map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className={modalLabelCls}>Notes</label>
+                <textarea rows={2} value={cliNotes} onChange={(e) => setCliNotes(e.target.value)} className={modalInputCls} />
+              </div>
+            </>
+          )}
+
+          {subTab === 'photos' && (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className={modalLabelCls}>Titre de la photo *</label>
+                  <input value={phoTitle} onChange={(e) => setPhoTitle(e.target.value)} required className={modalInputCls} placeholder="Ex. Coulage dalle R+4 Almadies" />
+                </div>
+                <div>
+                  <label className={modalLabelCls}>Catégorie</label>
+                  <select value={phoCategory} onChange={(e) => setPhoCategory(e.target.value)} className={modalInputCls}>
+                    {PHOTO_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className={modalLabelCls}>Fichier image *</label>
+                <div className="flex items-center gap-2">
+                  <input value={phoUrl} onChange={(e) => setPhoUrl(e.target.value)} className={modalInputCls} placeholder="Téléversez une image ou collez un lien" />
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white cursor-pointer shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    {uploading ? 'Envoi...' : 'Choisir'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(ev) => {
+                        const f = ev.target.files?.[0];
+                        if (f) handleUploadPhotoFile(f, setPhoUrl);
+                      }}
+                    />
+                  </label>
+                </div>
+                {phoUrl && (
+                  <img src={phoUrl} alt="Aperçu" className="mt-2 h-28 rounded-xl object-cover border border-slate-700" />
+                )}
+              </div>
+              <div>
+                <label className={modalLabelCls}>Description</label>
+                <textarea rows={2} value={phoDescription} onChange={(e) => setPhoDescription(e.target.value)} className={modalInputCls} />
+              </div>
+              <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <input type="checkbox" checked={phoPublished} onChange={(e) => setPhoPublished(e.target.checked)} />
+                Visible dans la galerie de l’entité
+              </label>
+            </>
+          )}
+
+          {(subTab === 'quotes' || subTab === 'invoices') && (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div>
+                  <label className={modalLabelCls}>Type de document</label>
+                  <select
+                    value={subTab === 'quotes' ? 'Devis' : invDocType}
+                    disabled={subTab === 'quotes'}
+                    onChange={(e) => setInvDocType(e.target.value as 'Facture' | 'Devis')}
+                    className={modalInputCls}
+                  >
+                    <option value="Facture">Facture</option>
+                    <option value="Devis">Devis / Pro Forma</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={modalLabelCls}>Numéro (auto si vide)</label>
+                  <input value={invCode} onChange={(e) => setInvCode(e.target.value)} className={modalInputCls} placeholder="Auto" />
+                </div>
+                <div>
+                  <label className={modalLabelCls}>Statut</label>
+                  <select value={invStatus} onChange={(e) => setInvStatus(e.target.value)} className={modalInputCls}>
+                    {(subTab === 'quotes'
+                      ? ['En attente', 'Envoyé', 'Accepté', "Sans suite (Client n'a pas acheté)", 'Converti en Facture']
+                      : ['Brouillon', 'Émise / À régler', 'Partielle', 'Payée', 'Annulée']
+                    ).map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className={modalLabelCls}>Client *</label>
+                  <input
+                    value={invClientName}
+                    onChange={(e) => setInvClientName(e.target.value)}
+                    required
+                    list={`clients-list-${entityId}`}
+                    className={modalInputCls}
+                    placeholder="Sélectionnez ou saisissez un client"
+                  />
+                </div>
+                <div>
+                  <label className={modalLabelCls}>Téléphone client</label>
+                  <input value={invClientPhone} onChange={(e) => setInvClientPhone(e.target.value)} className={modalInputCls} placeholder="+221 77 ..." />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className={modalLabelCls}>Objet de la facture / devis</label>
+                  <input value={invTitle} onChange={(e) => setInvTitle(e.target.value)} className={modalInputCls} placeholder="Ex. Étude géotechnique & essais béton" />
+                </div>
+                <div>
+                  <label className={modalLabelCls}>Mode de règlement</label>
+                  <select value={invPaymentMethod} onChange={(e) => setInvPaymentMethod(e.target.value)} className={modalInputCls}>
+                    {['Virement bancaire', 'Wave Business', 'Orange Money', 'Chèque', 'Espèces'].map((m) => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Invoice lines */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className={modalLabelCls}>Lignes de prestation *</label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setInvLines((prev) => [...prev, { description: '', qty: 1, unit: 'Unité', unitPrice: 0 }])
+                    }
+                    className="text-xs font-bold text-emerald-400 hover:text-emerald-300"
+                  >
+                    + Ajouter une ligne
+                  </button>
+                </div>
+                {invLines.map((line, idx) => (
+                  <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
+                    <input
+                      value={line.description}
+                      onChange={(e) =>
+                        setInvLines((prev) =>
+                          prev.map((l, i) => (i === idx ? { ...l, description: e.target.value } : l))
+                        )
+                      }
+                      placeholder="Désignation"
+                      className={`${modalInputCls} col-span-5`}
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      value={line.qty}
+                      onChange={(e) =>
+                        setInvLines((prev) =>
+                          prev.map((l, i) => (i === idx ? { ...l, qty: Number(e.target.value) || 0 } : l))
+                        )
+                      }
+                      placeholder="Qté"
+                      className={`${modalInputCls} col-span-2`}
+                    />
+                    <input
+                      value={line.unit}
+                      onChange={(e) =>
+                        setInvLines((prev) =>
+                          prev.map((l, i) => (i === idx ? { ...l, unit: e.target.value } : l))
+                        )
+                      }
+                      placeholder="Unité"
+                      className={`${modalInputCls} col-span-2`}
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      value={line.unitPrice}
+                      onChange={(e) =>
+                        setInvLines((prev) =>
+                          prev.map((l, i) => (i === idx ? { ...l, unitPrice: Number(e.target.value) || 0 } : l))
+                        )
+                      }
+                      placeholder="P.U."
+                      className={`${modalInputCls} col-span-2`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setInvLines((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev))}
+                      className="col-span-1 p-1.5 text-rose-400 hover:text-rose-300"
+                      title="Retirer la ligne"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-950 border border-slate-800 rounded-xl p-2.5">
+                <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                  <input type="checkbox" checked={invApplyTva} onChange={(e) => setInvApplyTva(e.target.checked)} />
+                  Appliquer TVA 18 % (SYSCOHADA)
+                </label>
+                <div className="text-right text-xs space-y-0.5">
+                  <div className="text-slate-400">HT : {formatFCFA(subtotalDraft)}</div>
+                  {invApplyTva && <div className="text-slate-400">TVA 18 % : {formatFCFA(tvaDraft)}</div>}
+                  <div className="text-sm font-black text-emerald-400">Total TTC : {formatFCFA(ttcDraft)}</div>
+                </div>
+              </div>
+            </>
+          )}
+
+          <datalist id={`clients-list-${entityId}`}>
+            {clients.map((c) => (
+              <option key={c.id} value={c.title} />
+            ))}
+          </datalist>
+
+          <div className="flex justify-end gap-2 pt-2.5 border-t border-slate-800">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              disabled={saving || uploading}
+              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-bold text-white ${meta.accent} disabled:opacity-50`}
+            >
+              <Save className="w-3.5 h-3.5" />
+              {saving ? 'Enregistrement...' : editingItem ? 'Enregistrer' : 'Créer'}
+            </button>
           </div>
-        </div>
-      )}
+        </form>
+      </AdminCompactModal>
 
       {/* Delete confirmation modal */}
-      {deleteTarget && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4">
-            <h3 className="font-extrabold text-white text-sm">Confirmer la suppression</h3>
+      <AdminCompactModal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        size="sm"
+        title="Confirmer la suppression"
+      >
+        {deleteTarget && (
+          <div className="space-y-4">
             <p className="text-xs text-slate-300">
               Voulez-vous vraiment supprimer définitivement <strong>« {deleteTarget.title} »</strong> ({deleteTarget.code}) ?
             </p>
             <div className="flex justify-end gap-2">
               <button
+                type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300"
+                className="px-3.5 py-1.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-300"
               >
                 Annuler
               </button>
               <button
+                type="button"
                 onClick={confirmDelete}
                 disabled={saving}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white"
+                className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white"
               >
                 {saving ? 'Suppression...' : 'Supprimer'}
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </AdminCompactModal>
     </div>
   );
 }
