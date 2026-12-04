@@ -418,9 +418,25 @@ export async function ensureNeonTablesExist(): Promise<void> {
   if (schemaDone) return;
   if (!schemaInFlight) {
     schemaInFlight = (async () => {
-      for (const stmt of DDL_STATEMENTS) {
-        await prisma.$executeRawUnsafe(stmt);
+      const check = await prisma.$queryRawUnsafe<Array<{ cnt: number }>>(
+        `SELECT COUNT(*)::int AS cnt FROM information_schema.tables
+         WHERE table_schema = 'public'
+         AND table_name IN ('Product','EntityManagerAccount','P2mClient','P2mAuditLog','LogistikEquipment','LogistikAuditLog','SbsProduct','SbsFactoryConfig','SbsMonthlyLedger','SbsAuditLog')`
+      );
+      if ((check?.[0]?.cnt ?? 0) >= 10) {
+        schemaDone = true;
+        return;
       }
+
+      const tableStmts = DDL_STATEMENTS.filter((s) =>
+        s.trimStart().toUpperCase().startsWith('CREATE TABLE')
+      );
+      const indexStmts = DDL_STATEMENTS.filter(
+        (s) => !s.trimStart().toUpperCase().startsWith('CREATE TABLE')
+      );
+
+      await Promise.all(tableStmts.map((stmt) => prisma.$executeRawUnsafe(stmt)));
+      await Promise.all(indexStmts.map((stmt) => prisma.$executeRawUnsafe(stmt)));
       schemaDone = true;
     })().finally(() => {
       schemaInFlight = null;
