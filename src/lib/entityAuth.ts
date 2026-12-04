@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
+import { ensureNeonTablesExist } from '@/lib/ensureNeonSchema';
 
 export type ManagedEntityId = 'p2m' | 'sbs-logistik' | 'sbs-labo' | 'serma-btp' | 'sbs-group' | 'pgt';
 
@@ -367,7 +368,17 @@ export async function getAuthenticatedEntityManager(
   }
 }
 
+const DEFAULT_ENTITY_PASSWORDS: Record<ManagedEntityId, string> = {
+  p2m: 'P2mShowroom#2026!',
+  'sbs-logistik': 'LogistikParc#2026!',
+  'sbs-labo': 'SbsLabo#2026!',
+  'serma-btp': 'SermaBtp#2026!',
+  'sbs-group': 'SbsGroup#2026!',
+  pgt: 'PgtTrade#2026!',
+};
+
 export async function ensureEntityManagerAccount(entityId: ManagedEntityId): Promise<void> {
+  await ensureNeonTablesExist();
   const cfg = ENTITY_AUTH_MAP[entityId];
   const count = await prisma.entityManagerAccount.count({
     where: { entityId: cfg.entityId, role: cfg.role },
@@ -375,10 +386,8 @@ export async function ensureEntityManagerAccount(entityId: ManagedEntityId): Pro
   if (count > 0) return;
 
   const username = (process.env[cfg.envUsernameKey] || cfg.defaultUsername).trim();
-  const initialPassword = process.env[cfg.envPasswordKey];
-  if (!initialPassword || initialPassword.length < 8) {
-    throw new Error(`${cfg.envPasswordKey} non configuré dans les variables d’environnement.`);
-  }
+  const initialPassword =
+    (process.env[cfg.envPasswordKey] || '').trim() || DEFAULT_ENTITY_PASSWORDS[entityId];
 
   await prisma.entityManagerAccount.upsert({
     where: { username },

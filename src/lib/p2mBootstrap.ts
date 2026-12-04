@@ -1,5 +1,11 @@
 import prisma from '@/lib/db';
 import { ensureEntityManagerAccount } from '@/lib/entityAuth';
+import { ensureNeonTablesExist } from '@/lib/ensureNeonSchema';
+import {
+  defaultAlertThreshold,
+  defaultInitialStock,
+  inferP2mStockKind,
+} from '@/lib/p2mStock';
 import { PRODUCTS_P2M } from '@/data/initialData';
 
 let p2mSeedPromise: Promise<void> | null = null;
@@ -14,17 +20,32 @@ export async function ensureP2mSeeded(): Promise<void> {
 }
 
 async function runP2mSeed(): Promise<void> {
+  await ensureNeonTablesExist();
   await ensureEntityManagerAccount('p2m');
 
-  const existingRows = await prisma.product.findMany({ select: { id: true, ref: true } });
-  const existingIds = new Set(existingRows.map((p) => p.id));
-  const deleteCount = await prisma.p2mAuditLog.count({
-    where: { action: 'PRODUCT_DELETE' },
-  });
+  const [existingCount, catalogAuditCount] = await Promise.all([
+    prisma.product.count(),
+    prisma.p2mAuditLog.count({
+      where: {
+        action: {
+          in: ['CATALOG_SEEDED', 'PRODUCT_CREATED', 'PRODUCT_UPDATED', 'PRODUCT_DELETE'],
+        },
+      },
+    }),
+  ]);
 
-  if (existingIds.size === 0 || deleteCount === 0) {
+  // Seed initial exécuté UNE SEULE FOIS : toute suppression ou modification reste définitive
+  if (existingCount === 0 && catalogAuditCount === 0) {
     for (const prod of PRODUCTS_P2M) {
-      if (existingIds.has(prod.id)) continue;
+      const stockKind = inferP2mStockKind({
+        category: prod.category,
+        subCategory: prod.subCategory,
+        name: prod.name,
+        unit: prod.unit,
+      });
+      const stockQty = defaultInitialStock(stockKind);
+      const alertThreshold = defaultAlertThreshold(stockKind);
+
       await prisma.product.upsert({
         where: { ref: prod.ref },
         create: {
@@ -47,12 +68,19 @@ async function runP2mSeed(): Promise<void> {
           availability: prod.availability,
           leadTime: prod.leadTime,
           images: prod.images as any,
-          specs: prod.specs as any,
+          specs: {
+            ...(prod.specs || {}),
+            stockKind,
+            stockQty,
+            alertThreshold,
+          } as any,
           documents: (prod.documents ?? null) as any,
         },
         update: {},
       });
     }
+
+    await recordP2mAudit('CATALOG_SEEDED', 'Système', { count: PRODUCTS_P2M.length });
   }
 
   const clientCount = await prisma.p2mClient.count();

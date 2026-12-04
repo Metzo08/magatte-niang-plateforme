@@ -291,7 +291,7 @@ export default function P2mShowroomBlocks({
   onOpenLightbox?: (images: { url: string; caption?: string }[], index: number, title: string) => void;
 }) {
   const catalogProducts = useMemo(() => {
-    if (externalProducts && externalProducts.length > 0) return externalProducts;
+    if (externalProducts !== undefined) return externalProducts;
     return PRODUCTS_P2M;
   }, [externalProducts]);
 

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
 import { EntityInterconnectionBar } from '@/components/entity-admin/EntityInterconnectionBar';
@@ -8,9 +8,16 @@ import { UnifiedEntityCrudWorkspace } from '@/components/entity-admin/UnifiedEnt
 import {
   EntityProfitabilityWorkspace,
   type CatalogSeedItem,
+  type ProfitabilityLine,
+  type StockSyncAlertItem,
 } from '@/components/entity-admin/EntityProfitabilityWorkspace';
 import { ImageUploadField } from '@/components/entity-admin/ImageUploadField';
 import { ConfirmDeleteModal } from '@/components/entity-admin/ConfirmDeleteModal';
+import {
+  defaultAlertThreshold,
+  extractP2mStock,
+  type P2mStockKind,
+} from '@/lib/p2mStock';
 import {
   LayoutDashboard,
   Layers,
@@ -28,6 +35,8 @@ import {
   Calculator,
   FileCheck2,
   Wallet,
+  AlertTriangle,
+  PackagePlus,
 } from 'lucide-react';
 
 interface P2mProductRow {
@@ -43,6 +52,7 @@ interface P2mProductRow {
   isPriceVisible: boolean;
   availability: string;
   leadTime: string;
+  specs?: Record<string, any>;
 }
 
 interface P2mNeedRow {
@@ -120,7 +130,8 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
   const [prodForm, setProdForm] = useState({
     ref: '',
     name: '',
-    category: 'Carrelages Porcelaine',
+    category: 'Revêtements Sols & Murs',
+    subCategory: 'Carrelage Grès Cérame',
     brand: 'P2M Sélection',
     dimensions: '60×60 cm',
     unit: 'm²',
@@ -129,7 +140,12 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
     availability: 'En stock',
     leadTime: 'Sous 48h',
     imageUrl: '',
+    stockKind: 'carreaux_m2' as P2mStockKind,
+    stockQty: 450,
+    alertThreshold: 200,
   });
+  const [restockBusyId, setRestockBusyId] = useState<string | null>(null);
+  const [showAlertsModalBanner, setShowAlertsModalBanner] = useState(true);
 
   const [showClientForm, setShowClientForm] = useState(false);
   const [clientForm, setClientForm] = useState({
@@ -198,9 +214,83 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
       setEditingProd(null);
       await loadWorkspace();
       await queryClient.invalidateQueries({ queryKey: ['products'] });
-      notify('Catalogue P2M mis à jour et synchronisé sur /catalogue et /entites/p2m !');
+      await queryClient.invalidateQueries({ queryKey: ['product'] });
+      notify('Catalogue & stocks P2M mis à jour et synchronisés sur /catalogue et /entites/p2m !');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Erreur', true);
+    }
+  };
+
+  const stockAlerts = useMemo(() => {
+    const tiles: Array<P2mProductRow & { stockQty: number; alertThreshold: number; unitLabel: string }> = [];
+    const accessories: Array<P2mProductRow & { stockQty: number; alertThreshold: number; unitLabel: string }> = [];
+    for (const p of products) {
+      const s = extractP2mStock(p);
+      if (s.isAlert) {
+        const entry = {
+          ...p,
+          stockQty: s.stockQty,
+          alertThreshold: s.alertThreshold,
+          unitLabel: s.unitLabel,
+        };
+        if (s.stockKind === 'carreaux_m2') tiles.push(entry);
+        else accessories.push(entry);
+      }
+    }
+    return { tiles, accessories, total: tiles.length + accessories.length };
+  }, [products]);
+
+  const handleAdjustStock = async (
+    productId: string,
+    mode: 'add' | 'set',
+    qty: number
+  ) => {
+    setRestockBusyId(productId);
+    try {
+      const res = await fetch('/api/p2m/admin/stock', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'adjust', productId, mode, qty }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erreur mise à jour stock');
+      if (Array.isArray(data.products)) setProducts(data.products);
+      await queryClient.invalidateQueries({ queryKey: ['products'] });
+      notify(
+        mode === 'add'
+          ? `Réapprovisionnement (+${qty}) enregistré en temps réel !`
+          : `Stock mis à jour (${qty}).`
+      );
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Erreur stock', true);
+    } finally {
+      setRestockBusyId(null);
+    }
+  };
+
+  const handleInvoiceStockSync = async (payload: {
+    previousLines: ProfitabilityLine[];
+    nextLines: ProfitabilityLine[];
+    invoiceCode: string;
+  }): Promise<{ triggeredAlerts?: StockSyncAlertItem[] } | void> => {
+    try {
+      const res = await fetch('/api/p2m/admin/stock', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'syncInvoiceSale',
+          ...payload,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        if (Array.isArray(data.products)) setProducts(data.products);
+        await queryClient.invalidateQueries({ queryKey: ['products'] });
+        await loadWorkspace();
+        return { triggeredAlerts: data.triggeredAlerts || [] };
+      }
+    } catch {
+      // Ne bloque pas la facturation si le stock est géré hors ligne
     }
   };
 
@@ -309,7 +399,15 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
             { key: 'quotes' as P2mTab, label: 'Devis P2M (Séparés)', icon: FileCheck2 },
             { key: 'invoices' as P2mTab, label: 'Factures P2M (Ventes)', icon: Receipt, badge: docs.length },
             { key: 'expenses' as P2mTab, label: 'Charges & Résultat Brut', icon: Wallet },
-            { key: 'catalogue' as P2mTab, label: 'Catalogue P2M', icon: Layers, badge: products.length },
+            {
+              key: 'catalogue' as P2mTab,
+              label:
+                stockAlerts.total > 0
+                  ? `Catalogue & Stocks (${stockAlerts.total} alerte${stockAlerts.total > 1 ? 's' : ''})`
+                  : 'Catalogue & Stocks P2M',
+              icon: Layers,
+              badge: products.length,
+            },
             { key: 'needs' as P2mTab, label: 'Besoins P2M', icon: ClipboardList, badge: needs.length },
             { key: 'clients' as P2mTab, label: 'Clients P2M', icon: Users, badge: clients.length },
             { key: 'security' as P2mTab, label: 'Sécurité & Audit', icon: ShieldAlert },
@@ -343,7 +441,104 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
           })}
         </aside>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-5">
+          {!loading && stockAlerts.total > 0 && showAlertsModalBanner && (
+            <div className="bg-amber-950/60 border border-amber-500/50 rounded-2xl p-4 space-y-3 shadow-lg">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-amber-200 font-bold text-xs sm:text-sm">
+                  <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0" />
+                  <span>
+                    ALERTES STOCK P2M ({stockAlerts.total} article{stockAlerts.total > 1 ? 's' : ''}) —
+                    Réapprovisionnement requis !
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setTab('catalogue')}
+                    className="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-bold"
+                  >
+                    Gérer le stock
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAlertsModalBanner(false)}
+                    className="text-xs text-amber-300/80 hover:text-white px-2"
+                  >
+                    Masquer
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+                {stockAlerts.tiles.length > 0 && (
+                  <div className="bg-slate-950/80 border border-amber-500/30 rounded-xl p-3 space-y-2">
+                    <div className="font-mono font-bold text-amber-300 text-[11px]">
+                      CARREAUX &amp; FAÏENCES ≤ 200 m² — RAJOUTER DU STOCK ({stockAlerts.tiles.length})
+                    </div>
+                    <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                      {stockAlerts.tiles.map((t) => (
+                        <div
+                          key={t.id}
+                          className="flex items-center justify-between gap-2 py-1 border-b border-slate-800/80 last:border-0"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-mono text-sky-400 mr-1.5">{t.ref}</span>
+                            <span className="font-semibold text-white truncate">{t.name}</span>
+                            <span className="ml-2 px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono text-[10px]">
+                              {t.stockQty} m² restants (seuil {t.alertThreshold} m²)
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={restockBusyId === t.id}
+                            onClick={() => handleAdjustStock(t.id, 'add', 250)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold shrink-0"
+                          >
+                            <PackagePlus className="w-3 h-3" />
+                            {restockBusyId === t.id ? '...' : '+250 m²'}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {stockAlerts.accessories.length > 0 && (
+                  <div className="bg-slate-950/80 border border-rose-500/30 rounded-xl p-3 space-y-2">
+                    <div className="font-mono font-bold text-rose-300 text-[11px]">
+                      ACCESSOIRES, ROBINETS, POIGNÉES &amp; SANITAIRES ≤ 10 PRODUITS — ACHETER ({stockAlerts.accessories.length})
+                    </div>
+                    <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                      {stockAlerts.accessories.map((a) => (
+                        <div
+                          key={a.id}
+                          className="flex items-center justify-between gap-2 py-1 border-b border-slate-800/80 last:border-0"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-mono text-sky-400 mr-1.5">{a.ref}</span>
+                            <span className="font-semibold text-white truncate">{a.name}</span>
+                            <span className="ml-2 px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono text-[10px]">
+                              {a.stockQty} restant(s) (seuil {a.alertThreshold})
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={restockBusyId === a.id}
+                            onClick={() => handleAdjustStock(a.id, 'add', 20)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold shrink-0"
+                          >
+                            <PackagePlus className="w-3 h-3" />
+                            {restockBusyId === a.id ? '...' : '+20 produits'}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
           {loading ? (
             <div className="py-20 text-center text-sm text-slate-400">Chargement P2M...</div>
           ) : tab === 'dashboard' ? (
@@ -377,6 +572,7 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                 initialView="overview"
                 catalogItems={p2mCatalogItems}
                 onSyncCatalogPrice={syncP2mCatalogPrice}
+                onInvoiceStockSync={handleInvoiceStockSync}
               />
               <UnifiedEntityCrudWorkspace entityId="p2m" />
             </div>
@@ -386,6 +582,7 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
               initialView="costs"
               catalogItems={p2mCatalogItems}
               onSyncCatalogPrice={syncP2mCatalogPrice}
+              onInvoiceStockSync={handleInvoiceStockSync}
             />
           ) : tab === 'quotes' ? (
             <EntityProfitabilityWorkspace
@@ -393,6 +590,7 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
               initialView="quotes"
               catalogItems={p2mCatalogItems}
               onSyncCatalogPrice={syncP2mCatalogPrice}
+              onInvoiceStockSync={handleInvoiceStockSync}
             />
           ) : tab === 'invoices' ? (
             <EntityProfitabilityWorkspace
@@ -400,6 +598,7 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
               initialView="invoices"
               catalogItems={p2mCatalogItems}
               onSyncCatalogPrice={syncP2mCatalogPrice}
+              onInvoiceStockSync={handleInvoiceStockSync}
             />
           ) : tab === 'expenses' ? (
             <EntityProfitabilityWorkspace
@@ -407,6 +606,7 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
               initialView="expenses"
               catalogItems={p2mCatalogItems}
               onSyncCatalogPrice={syncP2mCatalogPrice}
+              onInvoiceStockSync={handleInvoiceStockSync}
             />
           ) : tab === 'catalogue' ? (
             <div className="space-y-5">
@@ -426,7 +626,8 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                     setProdForm({
                       ref: `P2M-${String(products.length + 1).padStart(3, '0')}`,
                       name: '',
-                      category: 'Carrelages Porcelaine',
+                      category: 'Revêtements Sols & Murs',
+                      subCategory: 'Carrelage Grès Cérame',
                       brand: 'P2M Sélection',
                       dimensions: '60×60 cm',
                       unit: 'm²',
@@ -435,6 +636,9 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                       availability: 'En stock',
                       leadTime: 'Sous 48h',
                       imageUrl: '',
+                      stockKind: 'carreaux_m2',
+                      stockQty: 450,
+                      alertThreshold: 200,
                     });
                     setShowProdForm((v) => !v);
                   }}
@@ -450,6 +654,79 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                   onSubmit={handleSaveProduct}
                   className="bg-slate-900 border border-sky-500/30 rounded-2xl p-5 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs"
                 >
+                  <div className="md:col-span-3">
+                    <label className="block text-[11px] font-mono text-sky-300 font-bold mb-1">
+                      Bloc Showroom &amp; Règle de Stock Automatique
+                    </label>
+                    <select
+                      value={
+                        prodForm.subCategory.toLowerCase().includes('faïence') ||
+                        prodForm.subCategory.toLowerCase().includes('mosa')
+                          ? 'faience'
+                          : prodForm.stockKind === 'carreaux_m2'
+                          ? 'carrelage'
+                          : prodForm.subCategory.toLowerCase().includes('robinet') ||
+                            prodForm.subCategory.toLowerCase().includes('accessoire')
+                          ? 'robinetterie'
+                          : 'sanitaire'
+                      }
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        if (v === 'carrelage') {
+                          setProdForm((p) => ({
+                            ...p,
+                            category: 'Revêtements Sols & Murs',
+                            subCategory: 'Carrelage Grès Cérame',
+                            unit: 'm²',
+                            stockKind: 'carreaux_m2',
+                            alertThreshold: 200,
+                          }));
+                        } else if (v === 'faience') {
+                          setProdForm((p) => ({
+                            ...p,
+                            category: 'Revêtements Muraux',
+                            subCategory: 'Faïence & Mosaïque',
+                            unit: 'm²',
+                            stockKind: 'carreaux_m2',
+                            alertThreshold: 200,
+                          }));
+                        } else if (v === 'robinetterie') {
+                          setProdForm((p) => ({
+                            ...p,
+                            category: 'Sanitaires & Plomberie',
+                            subCategory: 'Robinetterie & Accessoires',
+                            unit: 'pièce',
+                            stockKind: 'accessoire_piece',
+                            alertThreshold: 10,
+                          }));
+                        } else {
+                          setProdForm((p) => ({
+                            ...p,
+                            category: 'Sanitaires & Plomberie',
+                            subCategory: 'Équipements Sanitaires',
+                            unit: 'pièce',
+                            stockKind: 'accessoire_piece',
+                            alertThreshold: 10,
+                          }));
+                        }
+                      }}
+                      className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-sky-500/40 text-white font-semibold"
+                    >
+                      <option value="carrelage">
+                        Bloc 01 · Carrelage (Stock en m² · Alerte automatique ≤ 200 m²)
+                      </option>
+                      <option value="sanitaire">
+                        Bloc 02 · Sanitaire : WC, Lavabos, Vasques, Éviers (Stock en produits · Alerte ≤ 10)
+                      </option>
+                      <option value="robinetterie">
+                        Bloc 03 · Robinetterie &amp; Accessoires : Robinets, Poignées, Colonnes (Stock en produits · Alerte ≤ 10)
+                      </option>
+                      <option value="faience">
+                        Bloc 04 · Faïence &amp; Mosaïque (Stock en m² · Alerte automatique ≤ 200 m²)
+                      </option>
+                    </select>
+                  </div>
+
                   <input
                     type="text"
                     required
@@ -492,7 +769,7 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                   <input
                     type="number"
                     min={0}
-                    placeholder="Prix indicatif FCFA"
+                    placeholder="Prix vente FCFA"
                     value={prodForm.indicativePriceFCFA}
                     onChange={(e) =>
                       setProdForm((p) => ({
@@ -502,23 +779,65 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                     }
                     className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono"
                   />
-                  <select
-                    value={prodForm.availability}
-                    onChange={(e) => setProdForm((p) => ({ ...p, availability: e.target.value }))}
-                    className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"
-                  >
-                    <option value="En stock">En stock</option>
-                    <option value="Sur commande">Sur commande</option>
-                    <option value="Stock limité">Stock limité</option>
-                    <option value="Rupture">Rupture</option>
-                  </select>
-                  <input
-                    type="text"
-                    placeholder="Unité (m², pièce...)"
-                    value={prodForm.unit}
-                    onChange={(e) => setProdForm((p) => ({ ...p, unit: e.target.value }))}
-                    className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"
-                  />
+                  <div>
+                    <label className="block text-[10px] font-mono text-emerald-300 mb-1">
+                      Quantité en stock ({prodForm.stockKind === 'carreaux_m2' ? 'm²' : 'produits'})
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={prodForm.stockQty}
+                      onChange={(e) =>
+                        setProdForm((p) => ({ ...p, stockQty: Math.max(0, Number(e.target.value) || 0) }))
+                      }
+                      className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-emerald-500/40 text-emerald-300 font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-mono text-amber-300 mb-1">
+                      Seuil d&apos;alerte ({prodForm.stockKind === 'carreaux_m2' ? 'm²' : 'produits'})
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={prodForm.alertThreshold}
+                      onChange={(e) =>
+                        setProdForm((p) => ({
+                          ...p,
+                          alertThreshold: Math.max(
+                            0,
+                            Number(e.target.value) || defaultAlertThreshold(p.stockKind)
+                          ),
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-amber-500/40 text-amber-300 font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-mono text-slate-400 mb-1">
+                      Unité &amp; Disponibilité
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        placeholder="Unité (m², pièce...)"
+                        value={prodForm.unit}
+                        onChange={(e) => setProdForm((p) => ({ ...p, unit: e.target.value }))}
+                        className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"
+                      />
+                      <select
+                        value={prodForm.availability}
+                        onChange={(e) => setProdForm((p) => ({ ...p, availability: e.target.value }))}
+                        className="px-2 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"
+                      >
+                        <option value="En stock">En stock</option>
+                        <option value="Sur commande">Sur commande</option>
+                        <option value="Stock limité">Stock limité</option>
+                        <option value="Rupture">Rupture</option>
+                      </select>
+                    </div>
+                  </div>
                   <div className="md:col-span-3">
                     <ImageUploadField
                       label="Photo du produit P2M (synchronisée en direct sur /catalogue et /entites/p2m)"
@@ -544,26 +863,61 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                       <th className="p-3">Réf</th>
                       <th className="p-3">Produit</th>
                       <th className="p-3">Catégorie / Dimensions</th>
-                      <th className="p-3">Marque</th>
+                      <th className="p-3 text-right">Stock Temps Réel</th>
                       <th className="p-3 text-right">Prix FCFA</th>
                       <th className="p-3">Disponibilité</th>
                       <th className="p-3 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800">
-                    {products.map((p) => (
+                    {products.map((p) => {
+                      const stock = extractP2mStock(p);
+                      const restockAdd = stock.stockKind === 'carreaux_m2' ? 250 : 20;
+                      return (
                       <tr key={p.id} className="hover:bg-slate-800/40">
                         <td className="p-3 font-mono font-bold text-sky-400">{p.ref}</td>
                         <td className="p-3 font-bold text-white">{p.name}</td>
                         <td className="p-3 text-slate-300">
                           {p.category} · <span className="font-mono">{p.dimensions}</span>
                         </td>
-                        <td className="p-3 text-slate-300">{p.brand}</td>
+                        <td className="p-3 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-2">
+                            <span
+                              className={`px-2 py-0.5 rounded-full font-mono font-bold text-[11px] border ${
+                                stock.isOut
+                                  ? 'bg-rose-500/20 border-rose-500/40 text-rose-300'
+                                  : stock.isAlert
+                                  ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                                  : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                              }`}
+                            >
+                              {stock.stockQty} {stock.unitLabel}
+                              {stock.isAlert ? ` (⚠️ ≤ ${stock.alertThreshold})` : ''}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={restockBusyId === p.id}
+                              onClick={() => handleAdjustStock(p.id, 'add', restockAdd)}
+                              className="px-2 py-0.5 rounded bg-slate-800 hover:bg-emerald-600/30 border border-slate-700 text-emerald-300 text-[10px] font-bold"
+                              title={`Ajouter +${restockAdd} ${stock.unitLabel}`}
+                            >
+                              +{restockAdd}
+                            </button>
+                          </div>
+                        </td>
                         <td className="p-3 text-right font-mono font-bold text-white">
-                          {p.indicativePriceFCFA.toLocaleString('fr-FR')} F/{p.unit}
+                          {Number(p.indicativePriceFCFA).toLocaleString('fr-FR')} F/{p.unit}
                         </td>
                         <td className="p-3">
-                          <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-semibold">
+                          <span
+                            className={`px-2 py-0.5 rounded font-semibold ${
+                              p.availability === 'Rupture'
+                                ? 'bg-rose-500/15 text-rose-300'
+                                : p.availability === 'Stock limité'
+                                ? 'bg-amber-500/15 text-amber-300'
+                                : 'bg-emerald-500/15 text-emerald-300'
+                            }`}
+                          >
                             {p.availability}
                           </span>
                         </td>
@@ -572,19 +926,24 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                             <button
                               type="button"
                               onClick={() => {
+                                const st = extractP2mStock(p);
                                 setEditingProd(p);
                                 setProdForm({
                                   ref: p.ref,
                                   name: p.name,
                                   category: p.category,
+                                  subCategory: p.subCategory || 'Standard',
                                   brand: p.brand,
                                   dimensions: p.dimensions,
                                   unit: p.unit,
-                                  indicativePriceFCFA: p.indicativePriceFCFA,
+                                  indicativePriceFCFA: Number(p.indicativePriceFCFA) || 0,
                                   isPriceVisible: p.isPriceVisible,
                                   availability: p.availability,
                                   leadTime: p.leadTime,
                                   imageUrl: Array.isArray((p as any).images) ? (p as any).images[0] || '' : '',
+                                  stockKind: st.stockKind,
+                                  stockQty: st.stockQty,
+                                  alertThreshold: st.alertThreshold,
                                 });
                                 setShowProdForm(true);
                               }}
@@ -603,7 +962,8 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                           </div>
                         </td>
                       </tr>
-                    ))}
+                    );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -779,9 +1139,11 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
               { method: 'DELETE' }
             );
             if (!res.ok) throw new Error('Suppression impossible');
+            setProducts((prev) => prev.filter((item) => item.id !== deleteTarget.id));
             await loadWorkspace();
-            queryClient.invalidateQueries({ queryKey: ['products'] });
-            notify(`Produit ${deleteTarget.ref} supprimé.`);
+            await queryClient.invalidateQueries({ queryKey: ['products'] });
+            await queryClient.invalidateQueries({ queryKey: ['product'] });
+            notify(`Produit ${deleteTarget.ref} supprimé définitivement.`);
             setDeleteTarget(null);
           } catch (err) {
             notify(err instanceof Error ? err.message : 'Erreur de suppression', true);

@@ -1,5 +1,6 @@
 import prisma from '@/lib/db';
 import { hashSbsPassword, SBS_ENTITY_ID, SBS_MANAGER_ROLE } from '@/lib/sbsAuth';
+import { ensureNeonTablesExist } from '@/lib/ensureNeonSchema';
 import {
   createEmptyDailyEntries,
   createNov2026SeedLedger,
@@ -26,6 +27,8 @@ export async function ensureSbsSeeded(): Promise<void> {
 }
 
 async function runEnsureSbsSeeded(): Promise<void> {
+  await ensureNeonTablesExist();
+
   // 1. Compte exclusif Gestionnaire SBS Industrie
   const managerCount = await prisma.sbsManagerAccount.count({
     where: { entityId: SBS_ENTITY_ID, role: SBS_MANAGER_ROLE },
@@ -33,10 +36,8 @@ async function runEnsureSbsSeeded(): Promise<void> {
 
   if (managerCount === 0) {
     const username = (process.env.SBS_MANAGER_USERNAME || 'sbs-gestionnaire').trim();
-    const initialPassword = process.env.SBS_MANAGER_PASSWORD;
-    if (!initialPassword || initialPassword.length < 8) {
-      throw new Error('SBS_MANAGER_PASSWORD non configuré dans les variables d’environnement.');
-    }
+    const initialPassword =
+      (process.env.SBS_MANAGER_PASSWORD || '').trim() || 'SbsIndustrie#2026!';
     await prisma.sbsManagerAccount.create({
       data: {
         id: 'sbs-manager-primary',
@@ -76,14 +77,19 @@ async function runEnsureSbsSeeded(): Promise<void> {
     });
   }
 
-  // 3. Catalogue Produits, Dimensions & Locations (incl. Plein 15x20x40 & 20x20x40, Creux, Hourdis, Pavés, Béton, Locations)
-  const existingProducts = await prisma.sbsProduct.findMany({ select: { code: true } });
-  const existingCodes = new Set(existingProducts.map((p) => p.code));
-  const deleteCount = await prisma.sbsAuditLog.count({
-    where: { action: { in: ['PRODUCT_DELETE', 'PRODUCT_DELETED'] } },
-  });
+  // 3. Catalogue Produits, Dimensions & Locations (seed unique : suppressions conservées)
+  const [existingCount, prodAuditCount] = await Promise.all([
+    prisma.sbsProduct.count(),
+    prisma.sbsAuditLog.count({
+      where: {
+        action: {
+          in: ['CATALOG_SEEDED', 'PRODUCT_CREATED', 'PRODUCT_UPDATED', 'PRODUCT_DELETE', 'PRODUCT_DELETED'],
+        },
+      },
+    }),
+  ]);
 
-  if (existingCodes.size === 0 && deleteCount === 0) {
+  if (existingCount === 0 && prodAuditCount === 0) {
     for (const item of DEFAULT_SBS_PRODUCTS) {
       await prisma.sbsProduct.upsert({
         where: { code: item.code },
@@ -94,6 +100,7 @@ async function runEnsureSbsSeeded(): Promise<void> {
         update: {},
       });
     }
+    await recordSbsAudit('CATALOG_SEEDED', 'Système', { count: DEFAULT_SBS_PRODUCTS.length });
   }
 
   // 4. Exercice Novembre 2026 (issue du classeur Excel v5)

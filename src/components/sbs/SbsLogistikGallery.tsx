@@ -134,7 +134,8 @@ function toInitialLiveItems(): LiveLogistikEquipment[] {
 }
 
 export function SbsLogistikGallery() {
-  const [liveItems, setLiveItems] = useState<LiveLogistikEquipment[]>(toInitialLiveItems);
+  const [liveItems, setLiveItems] = useState<LiveLogistikEquipment[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
   const [selectedCategory, setSelectedCategory] = useState<string>('Toutes');
   const [selectedBrand, setSelectedBrand] = useState<string>('Toutes');
   const [selectedAvailability, setSelectedAvailability] = useState<string>('Toutes');
@@ -167,9 +168,12 @@ export function SbsLogistikGallery() {
   useEffect(() => {
     let active = true;
     fetch('/api/sbs-logistik/public', { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
       .then((data) => {
-        if (!active || !data?.items?.length) return;
+        if (!active || !Array.isArray(data?.items)) return;
         const sizeMap = new Map<string, SbsLogistikEquipmentItem>(
           SBS_LOGISTIK_ITEMS.map((s) => [s.code, s])
         );
@@ -185,7 +189,10 @@ export function SbsLogistikGallery() {
         setLiveItems(merged);
       })
       .catch(() => {
-        // Fallback statique déjà chargé
+        if (active) setLiveItems(toInitialLiveItems());
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -204,11 +211,11 @@ export function SbsLogistikGallery() {
 
   const stats = useMemo(
     () => ({
-      total: liveItems.length,
+      total: loading ? SBS_LOGISTIK_ITEMS.length : liveItems.length,
       disponible: liveItems.filter((i) => i.availability === 'Disponible').length,
       enLocation: liveItems.filter((i) => i.availability === 'En location').length,
     }),
-    [liveItems]
+    [liveItems, loading]
   );
 
   const getSlideSrc = (pageNumber: number) =>

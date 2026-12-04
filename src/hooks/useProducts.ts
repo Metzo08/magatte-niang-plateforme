@@ -16,18 +16,19 @@ export function useProducts(params?: { category?: string; availability?: string 
   const { data, isPending, isError, error } = useQuery({
     queryKey: ['products', params?.category ?? null, params?.availability ?? null],
     queryFn: () => productsAPI.getAll(params),
-    placeholderData: fallback.length > 0 ? fallback : undefined,
     staleTime: 0,
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
   });
 
-  const products = data ?? fallback;
+  // N'utiliser le fallback statique qu'en cas d'erreur réseau/API :
+  // si l'API renvoie [] (produits supprimés par l'admin), on respecte [].
+  const products = data !== undefined ? data : isError ? fallback : [];
 
   return {
     products,
-    loading: products.length > 0 ? false : isPending,
-    error: isError && products.length === 0 ? (error as Error).message : null,
+    loading: isPending && !isError && data === undefined,
+    error: isError ? (error as Error).message : null,
   };
 }
 
@@ -38,17 +39,16 @@ export function useProduct(id: string | null) {
     queryKey: ['product', id],
     queryFn: () => productsAPI.getById(id as string),
     enabled: !!id,
-    placeholderData: staticProduct || undefined,
     staleTime: 0,
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
   });
 
-  const product = data ?? staticProduct;
+  const product = data !== undefined ? data : isError ? staticProduct : null;
 
   return {
     product,
-    loading: product ? false : (id ? isPending : false),
+    loading: id ? isPending && !isError && data === undefined : false,
     error: isError && !product ? (error as Error).message : null,
   };
 }

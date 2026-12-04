@@ -250,7 +250,8 @@ export default function SbsIndustriesPublicCatalog({
     address: DEFAULT_SBS_CONFIG.address,
     deliveryZone: DEFAULT_SBS_CONFIG.deliveryZone,
   });
-  const [products, setProducts] = useState<PublicProduct[]>(FALLBACK_PRODUCTS);
+  const [products, setProducts] = useState<PublicProduct[]>([]);
+  const [loadingProducts, setLoadingProducts] = useState<boolean>(true);
   const [activeFamily, setActiveFamily] = useState<'all' | SbsProductFamily>('all');
   const [search, setSearch] = useState('');
   const [addedCode, setAddedCode] = useState<string | null>(null);
@@ -271,21 +272,66 @@ export default function SbsIndustriesPublicCatalog({
   useEffect(() => {
     let active = true;
     fetch('/api/sbs-industrie/public', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((data) => {
         if (!active || !data) return;
         if (data.company) setCompany(data.company);
-        if (Array.isArray(data.products) && data.products.length > 0) {
+        if (Array.isArray(data.products)) {
           setProducts(data.products);
         }
       })
       .catch(() => {
-        // Fallback statique déjà chargé
+        if (active) setProducts(FALLBACK_PRODUCTS);
+      })
+      .finally(() => {
+        if (active) setLoadingProducts(false);
       });
     return () => {
       active = false;
     };
   }, []);
+
+  const syncedDimensionCards = useMemo(() => {
+    if (loadingProducts) return DIMENSION_GRIDS;
+    return DIMENSION_GRIDS.map((card) => {
+      if (card.family === 'Usine Mbao') return card;
+      if (card.family === 'Agglo creux') {
+        const prefix = card.dim.split(' ')[0];
+        const m = products.find((p) => p.family === 'agglos-creux' && p.dimensions.includes(prefix));
+        if (!m) return null;
+        return { ...card, title: m.name, price: m.isPriceVisible && m.sellingPriceFCFA != null ? fmtFCFA(m.sellingPriceFCFA) : 'Sur devis' };
+      }
+      if (card.family === 'Agglo plein') {
+        const prefix = card.dim.split(' ')[0];
+        const m = products.find((p) => p.family === 'agglos-pleins' && p.dimensions.includes(prefix));
+        if (!m) return null;
+        return { ...card, title: m.name, price: m.isPriceVisible && m.sellingPriceFCFA != null ? fmtFCFA(m.sellingPriceFCFA) : 'Sur devis' };
+      }
+      if (card.family === 'Hourdis') {
+        const list = products.filter((p) => p.family === 'hourdis');
+        if (list.length === 0) return null;
+        const specific = card.dim.includes('20×20×50') ? list.find((p) => p.dimensions.includes('20×20×50')) : list[0];
+        if (!specific && card.dim.includes('20×20×50')) return null;
+        return specific && card.dim.includes('20×20×50')
+          ? { ...card, title: specific.name, price: specific.isPriceVisible && specific.sellingPriceFCFA != null ? fmtFCFA(specific.sellingPriceFCFA) : 'Sur devis' }
+          : card;
+      }
+      if (card.family === 'Pavés') {
+        const list = products.filter((p) => p.family === 'paves');
+        if (list.length === 0) return null;
+        return card;
+      }
+      if (card.family === 'Béton BPE') {
+        const list = products.filter((p) => p.family === 'beton');
+        if (list.length === 0) return null;
+        return card;
+      }
+      return card;
+    }).filter((c): c is SbsDimensionCard => Boolean(c));
+  }, [loadingProducts, products]);
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -422,7 +468,7 @@ export default function SbsIndustriesPublicCatalog({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {DIMENSION_GRIDS.map((card, idx) => (
+          {syncedDimensionCards.map((card, idx) => (
             <div
               key={card.url + card.dim}
               className="group relative flex flex-col rounded-l border border-neutral-200 dark:border-brand-700 bg-white dark:bg-brand-800 shadow-elev-1 hover:shadow-elev-3 hover:border-accent-500 transition-all overflow-hidden"
@@ -432,7 +478,7 @@ export default function SbsIndustriesPublicCatalog({
                 type="button"
                 onClick={() =>
                   onOpenLightbox?.(
-                    DIMENSION_GRIDS.map((c) => ({ url: c.url, caption: `${c.title} (${c.dim}) · ${c.price} : ${c.usage}` })),
+                    syncedDimensionCards.map((c) => ({ url: c.url, caption: `${c.title} (${c.dim}) · ${c.price} : ${c.usage}` })),
                     idx,
                     `Brique réelle SBS Industrie ${card.dim}`
                   )

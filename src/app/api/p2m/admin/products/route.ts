@@ -4,6 +4,11 @@ import prisma from '@/lib/db';
 import { getAuthenticatedEntityManager, getRequestIp } from '@/lib/entityAuth';
 import { ensureP2mSeeded, recordP2mAudit } from '@/lib/p2mBootstrap';
 import {
+  computeP2mAvailability,
+  defaultAlertThreshold,
+  inferP2mStockKind,
+} from '@/lib/p2mStock';
+import {
   createFallbackP2mProduct,
   deleteFallbackP2mProduct,
   updateFallbackP2mProduct,
@@ -28,6 +33,9 @@ const createProductSchema = z.object({
   availability: z.string().trim().default('En stock'),
   leadTime: z.string().trim().default('Sous 48h'),
   imageUrl: z.string().trim().optional(),
+  stockKind: z.enum(['carreaux_m2', 'accessoire_piece']).optional(),
+  stockQty: z.number().min(0).optional(),
+  alertThreshold: z.number().min(0).optional(),
 });
 
 export async function POST(req: Request) {
@@ -48,6 +56,23 @@ export async function POST(req: Request) {
     }
 
     const d = parsed.data;
+    const stockKind = inferP2mStockKind({
+      stockKind: d.stockKind,
+      category: d.category,
+      subCategory: d.subCategory,
+      name: d.name,
+      unit: d.unit,
+    });
+    const alertThreshold =
+      d.alertThreshold !== undefined ? d.alertThreshold : defaultAlertThreshold(stockKind);
+    const stockQty = d.stockQty !== undefined ? Math.max(0, d.stockQty) : 0;
+    const computedAvailability =
+      d.availability === 'Sur commande'
+        ? 'Sur commande'
+        : d.stockQty !== undefined
+        ? computeP2mAvailability(stockQty, alertThreshold)
+        : d.availability;
+
     try {
       await ensureP2mSeeded();
       const product = await prisma.product.create({
@@ -68,16 +93,34 @@ export async function POST(req: Request) {
           origin: d.origin,
           indicativePriceFCFA: d.indicativePriceFCFA,
           isPriceVisible: d.isPriceVisible,
-          availability: d.availability,
+          availability: computedAvailability,
           leadTime: d.leadTime,
           images: d.imageUrl ? ([d.imageUrl] as any) : (['/images/products/default.jpg'] as any),
-          specs: { Marque: d.brand, Dimensions: d.dimensions, Finition: d.finish } as any,
+          specs: {
+            Marque: d.brand,
+            Dimensions: d.dimensions,
+            Finition: d.finish,
+            stockKind,
+            stockQty,
+            alertThreshold,
+          } as any,
         },
       });
-      await recordP2mAudit('PRODUCT_CREATED', manager.username, { ref: product.ref, name: product.name }, getRequestIp(req));
+      await recordP2mAudit(
+        'PRODUCT_CREATED',
+        manager.username,
+        { ref: product.ref, name: product.name, stockQty, stockKind },
+        getRequestIp(req)
+      );
       return NextResponse.json({ product }, { status: 201 });
     } catch {
-      const product = createFallbackP2mProduct(d);
+      const product = createFallbackP2mProduct({
+        ...d,
+        availability: computedAvailability,
+        stockKind,
+        stockQty,
+        alertThreshold,
+      });
       return NextResponse.json({ product, dbOfflineMode: true }, { status: 201 });
     }
   } catch (err) {
@@ -100,6 +143,7 @@ export async function PUT(req: Request) {
       ref,
       name,
       category,
+      subCategory,
       brand,
       dimensions,
       indicativePriceFCFA,
@@ -108,6 +152,9 @@ export async function PUT(req: Request) {
       leadTime,
       unit,
       imageUrl,
+      stockKind,
+      stockQty,
+      alertThreshold,
     } = body;
     if (!id) {
       return NextResponse.json({ error: 'ID produit requis.' }, { status: 400 });
@@ -115,27 +162,82 @@ export async function PUT(req: Request) {
 
     try {
       await ensureP2mSeeded();
+      const existing = await prisma.product.findUnique({ where: { id } });
+      if (!existing) {
+        return NextResponse.json({ error: 'Produit P2M introuvable.' }, { status: 404 });
+      }
+
+      const prevSpecs =
+        existing.specs && typeof existing.specs === 'object'
+          ? (existing.specs as Record<string, any>)
+          : {};
+      const resolvedKind = inferP2mStockKind({
+        stockKind: stockKind ?? prevSpecs.stockKind,
+        category: category ?? existing.category,
+        subCategory: subCategory ?? existing.subCategory,
+        name: name ?? existing.name,
+        unit: unit ?? existing.unit,
+      });
+      const resolvedThreshold =
+        alertThreshold !== undefined
+          ? Math.max(0, Number(alertThreshold) || 0)
+          : prevSpecs.alertThreshold !== undefined
+          ? Number(prevSpecs.alertThreshold)
+          : defaultAlertThreshold(resolvedKind);
+      const resolvedQty =
+        stockQty !== undefined
+          ? Math.max(0, Number(stockQty) || 0)
+          : prevSpecs.stockQty !== undefined
+          ? Number(prevSpecs.stockQty)
+          : 0;
+
+      const nextAvailability =
+        availability === 'Sur commande'
+          ? 'Sur commande'
+          : stockQty !== undefined
+          ? computeP2mAvailability(resolvedQty, resolvedThreshold)
+          : availability !== undefined
+          ? String(availability).trim()
+          : existing.availability;
+
+      const nextSpecs = {
+        ...prevSpecs,
+        ...(brand !== undefined ? { Marque: String(brand).trim() } : {}),
+        ...(dimensions !== undefined ? { Dimensions: String(dimensions).trim() } : {}),
+        stockKind: resolvedKind,
+        stockQty: resolvedQty,
+        alertThreshold: resolvedThreshold,
+      };
+
       const product = await prisma.product.update({
         where: { id },
         data: {
           ...(ref !== undefined && String(ref).trim() ? { ref: String(ref).trim().toUpperCase() } : {}),
           ...(name !== undefined ? { name: String(name).trim() } : {}),
           ...(category !== undefined ? { category: String(category).trim() } : {}),
+          ...(subCategory !== undefined ? { subCategory: String(subCategory).trim() } : {}),
           ...(brand !== undefined ? { brand: String(brand).trim() } : {}),
           ...(dimensions !== undefined ? { dimensions: String(dimensions).trim() } : {}),
           ...(indicativePriceFCFA !== undefined ? { indicativePriceFCFA: Number(indicativePriceFCFA) } : {}),
           ...(isPriceVisible !== undefined ? { isPriceVisible: Boolean(isPriceVisible) } : {}),
-          ...(availability !== undefined ? { availability: String(availability).trim() } : {}),
+          availability: nextAvailability,
           ...(leadTime !== undefined ? { leadTime: String(leadTime).trim() } : {}),
           ...(unit !== undefined ? { unit: String(unit).trim() } : {}),
           ...(imageUrl !== undefined ? { images: imageUrl ? ([String(imageUrl).trim()] as any) : ([] as any) } : {}),
+          specs: nextSpecs as any,
         },
       });
 
       await recordP2mAudit(
         'PRODUCT_UPDATED',
         manager.username,
-        { id: product.id, ref: product.ref, price: product.indicativePriceFCFA, availability: product.availability },
+        {
+          id: product.id,
+          ref: product.ref,
+          price: product.indicativePriceFCFA,
+          availability: product.availability,
+          stockQty: resolvedQty,
+        },
         getRequestIp(req)
       );
       return NextResponse.json({ product });
@@ -163,6 +265,7 @@ export async function DELETE(req: Request) {
     }
 
     try {
+      await ensureP2mSeeded();
       const existing = await prisma.product.delete({ where: { id } });
       await recordP2mAudit('PRODUCT_DELETE', manager.username, { id: existing.id, ref: existing.ref }, getRequestIp(req));
       return NextResponse.json({ ok: true });

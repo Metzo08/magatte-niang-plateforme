@@ -108,7 +108,13 @@ export function createFallbackP2mProduct(d: any): any {
     availability: d.availability || 'En stock',
     leadTime: d.leadTime || 'Sous 48h',
     images: d.imageUrl ? [d.imageUrl] : ['/images/products/default.jpg'],
-    specs: { Marque: d.brand, Dimensions: d.dimensions || 'Standard' },
+    specs: {
+      Marque: d.brand,
+      Dimensions: d.dimensions || 'Standard',
+      ...(d.stockKind !== undefined ? { stockKind: d.stockKind } : {}),
+      ...(d.stockQty !== undefined ? { stockQty: Number(d.stockQty) || 0 } : {}),
+      ...(d.alertThreshold !== undefined ? { alertThreshold: Number(d.alertThreshold) || 0 } : {}),
+    },
   };
   state.p2mProducts = [product, ...state.p2mProducts];
   saveState(state);
@@ -120,6 +126,7 @@ export function updateFallbackP2mProduct(body: any): any {
   const idx = state.p2mProducts.findIndex((p) => p.id === body.id);
   if (idx === -1) throw new Error('Produit P2M introuvable.');
   const cur = state.p2mProducts[idx];
+  const prevSpecs = cur.specs && typeof cur.specs === 'object' ? cur.specs : {};
   const updated = {
     ...cur,
     ...(body.ref !== undefined && String(body.ref).trim()
@@ -127,6 +134,7 @@ export function updateFallbackP2mProduct(body: any): any {
       : {}),
     ...(body.name !== undefined ? { name: String(body.name).trim() } : {}),
     ...(body.category !== undefined ? { category: String(body.category).trim() } : {}),
+    ...(body.subCategory !== undefined ? { subCategory: String(body.subCategory).trim() } : {}),
     ...(body.brand !== undefined ? { brand: String(body.brand).trim() } : {}),
     ...(body.dimensions !== undefined ? { dimensions: String(body.dimensions).trim() } : {}),
     ...(body.indicativePriceFCFA !== undefined
@@ -139,6 +147,12 @@ export function updateFallbackP2mProduct(body: any): any {
     ...(body.imageUrl !== undefined
       ? { images: body.imageUrl ? [String(body.imageUrl).trim()] : [] }
       : {}),
+    specs: {
+      ...prevSpecs,
+      ...(body.stockKind !== undefined ? { stockKind: body.stockKind } : {}),
+      ...(body.stockQty !== undefined ? { stockQty: Number(body.stockQty) || 0 } : {}),
+      ...(body.alertThreshold !== undefined ? { alertThreshold: Number(body.alertThreshold) || 0 } : {}),
+    },
   };
   state.p2mProducts[idx] = updated;
   saveState(state);

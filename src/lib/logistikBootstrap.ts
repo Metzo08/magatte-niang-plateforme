@@ -1,5 +1,6 @@
 import prisma from '@/lib/db';
 import { ensureEntityManagerAccount } from '@/lib/entityAuth';
+import { ensureNeonTablesExist } from '@/lib/ensureNeonSchema';
 import { SBS_LOGISTIK_ITEMS, SbsLogistikEquipmentItem } from '@/data/sbsLogistikData';
 
 let seedPromise: Promise<void> | null = null;
@@ -109,28 +110,24 @@ export async function ensureLogistikSeeded(): Promise<void> {
 }
 
 async function runLogistikSeed(): Promise<void> {
+  await ensureNeonTablesExist();
   await ensureEntityManagerAccount('sbs-logistik');
 
-  // Les équipements SBS-IND-* appartiennent à SBS Industrie et non à SBS Logistik
-  await prisma.logistikEquipment.deleteMany({
-    where: {
-      OR: [
-        { code: { startsWith: 'SBS-IND-' } },
-        { category: 'Préfabrication & centrale à béton' },
-      ],
-    },
-  });
+  const [existingCount, equipAuditCount] = await Promise.all([
+    prisma.logistikEquipment.count(),
+    prisma.logistikAuditLog.count({
+      where: {
+        action: {
+          in: ['CATALOG_SEEDED', 'EQUIPMENT_CREATED', 'EQUIPMENT_UPDATED', 'EQUIPMENT_DELETE'],
+        },
+      },
+    }),
+  ]);
 
-  const existingRows = await prisma.logistikEquipment.findMany({ select: { code: true } });
-  const existingCodes = new Set(existingRows.map((r) => r.code));
-  const deleteCount = await prisma.logistikAuditLog.count({
-    where: { action: 'EQUIPMENT_DELETE' },
-  });
-
-  if (existingCodes.size === 0 || deleteCount === 0) {
+  // Seed initial exécuté UNE SEULE FOIS : toute suppression ou modification par l'admin est définitive
+  if (existingCount === 0 && equipAuditCount === 0) {
     for (let i = 0; i < SBS_LOGISTIK_ITEMS.length; i++) {
       const item = SBS_LOGISTIK_ITEMS[i];
-      if (existingCodes.has(item.code)) continue;
       const pricing = inferDailyRateFromItem(item);
       await prisma.logistikEquipment.upsert({
         where: { code: item.code },
@@ -155,6 +152,8 @@ async function runLogistikSeed(): Promise<void> {
         update: {},
       });
     }
+
+    await recordLogistikAudit('CATALOG_SEEDED', 'Système', { count: SBS_LOGISTIK_ITEMS.length });
   }
 
   // Client de référence initial pour démontrer le format CLI-LOG-0001

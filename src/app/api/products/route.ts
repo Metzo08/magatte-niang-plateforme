@@ -8,21 +8,32 @@ import { getAuthenticatedEntityManager } from '@/lib/entityAuth';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url);
+  const category = searchParams.get('category')?.trim() || undefined;
+  const availability = searchParams.get('availability')?.trim() || undefined;
+
   return apiHandler(
     async () => {
       try {
         await ensureP2mSeeded();
+        const where: Record<string, any> = {};
+        if (category) where.category = category;
+        if (availability) where.availability = availability;
+
         const dbProducts = await prisma.product.findMany({
+          where,
           orderBy: { createdAt: 'asc' },
         });
-        if (dbProducts.length > 0) {
-          return dbProducts;
-        }
+        // Retourner strictement ce qui est en base (même vide si l'admin a tout supprimé)
+        return dbProducts;
       } catch (err) {
         console.error('Products GET DB fallback:', err);
+        let fallback = getFallbackP2mProducts();
+        if (category) fallback = fallback.filter((p: any) => p.category === category);
+        if (availability) fallback = fallback.filter((p: any) => p.availability === availability);
+        return fallback;
       }
-      return getFallbackP2mProducts();
     },
     'Products GET',
     undefined,

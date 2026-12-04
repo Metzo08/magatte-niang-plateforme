@@ -52,11 +52,24 @@ export interface ProfitabilityLine {
   unitPrice: number;
 }
 
+export interface StockSyncAlertItem {
+  ref: string;
+  name: string;
+  stockQty: number;
+  unitLabel: string;
+  alertThreshold: number;
+}
+
 export interface EntityProfitabilityWorkspaceProps {
   entityId: ProfitabilityEntityId;
   initialView?: ProfitabilityView;
   catalogItems?: CatalogSeedItem[];
   onSyncCatalogPrice?: (externalId: string, newSellingPrice: number) => Promise<void>;
+  onInvoiceStockSync?: (payload: {
+    previousLines: ProfitabilityLine[];
+    nextLines: ProfitabilityLine[];
+    invoiceCode: string;
+  }) => Promise<{ triggeredAlerts?: StockSyncAlertItem[] } | void>;
 }
 
 interface EntityProfitabilityConfig {
@@ -249,6 +262,7 @@ export function EntityProfitabilityWorkspace({
   initialView = 'overview',
   catalogItems = [],
   onSyncCatalogPrice,
+  onInvoiceStockSync,
 }: EntityProfitabilityWorkspaceProps) {
   const cfg = ENTITY_PROFITABILITY_CONFIG[entityId];
 
@@ -940,7 +954,7 @@ export function EntityProfitabilityWorkspace({
       // Keep legacy recordType if editing a legacy Devis stored under 'invoice'
       const targetRecordType = editingDoc ? editingDoc.recordType : docModalType;
 
-      await persistRecord(
+      const savedDoc = await persistRecord(
         targetRecordType,
         {
           title,
@@ -966,13 +980,37 @@ export function EntityProfitabilityWorkspace({
         editingDoc
       );
 
+      let stockAlertText = '';
+      if (docModalType === 'invoice' && onInvoiceStockSync) {
+        const wasActive = Boolean(editingDoc && editingDoc.status !== 'Annulée');
+        const isActive = dStatus !== 'Annulée';
+        const prevLines: ProfitabilityLine[] = wasActive && Array.isArray(editingDoc?.data?.lines)
+          ? editingDoc!.data.lines
+          : [];
+        const nextLines: ProfitabilityLine[] = isActive ? cleanLines : [];
+        if (prevLines.length > 0 || nextLines.length > 0) {
+          const syncRes = await onInvoiceStockSync({
+            previousLines: prevLines,
+            nextLines,
+            invoiceCode: savedDoc.code || dCode.trim() || 'FACTURE',
+          }).catch(() => undefined);
+          if (syncRes?.triggeredAlerts && syncRes.triggeredAlerts.length > 0) {
+            stockAlertText =
+              ' ⚠️ ALERTE STOCK : ' +
+              syncRes.triggeredAlerts
+                .map((a) => `${a.name} (${a.stockQty} ${a.unitLabel} ≤ ${a.alertThreshold})`)
+                .join(', ');
+          }
+        }
+      }
+
       setDocModalType(null);
       setEditingDoc(null);
       notify(
         'ok',
         docModalType === 'quote'
           ? 'Devis enregistré (séparé des factures et exclu du CA).'
-          : 'Facture enregistrée et intégrée au calcul du résultat brut.'
+          : `Facture enregistrée et intégrée au calcul du résultat brut.${stockAlertText}`
       );
     } catch (err: any) {
       notify('err', err?.message || 'Erreur lors de la sauvegarde du document.');
@@ -1038,9 +1076,25 @@ export function EntityProfitabilityWorkspace({
         quote
       );
 
+      let stockAlertText = '';
+      if (onInvoiceStockSync && lines.length > 0) {
+        const syncRes = await onInvoiceStockSync({
+          previousLines: [],
+          nextLines: lines,
+          invoiceCode: createdInvoice.code || quote.code,
+        }).catch(() => undefined);
+        if (syncRes?.triggeredAlerts && syncRes.triggeredAlerts.length > 0) {
+          stockAlertText =
+            ' ⚠️ ALERTE STOCK : ' +
+            syncRes.triggeredAlerts
+              .map((a) => `${a.name} (${a.stockQty} ${a.unitLabel} ≤ ${a.alertThreshold})`)
+              .join(', ');
+        }
+      }
+
       notify(
         'ok',
-        `Devis ${quote.code} converti en Facture ${createdInvoice.code} !`
+        `Devis ${quote.code} converti en Facture ${createdInvoice.code} !${stockAlertText}`
       );
       setView('invoices');
     } catch (err: any) {
@@ -1146,6 +1200,20 @@ export function EntityProfitabilityWorkspace({
         { method: 'DELETE' }
       );
       if (!res.ok && !dbOfflineMode) throw new Error('Suppression impossible.');
+      if (
+        onInvoiceStockSync &&
+        deleteTarget.recordType === 'invoice' &&
+        deleteTarget.data?.docType !== 'Devis' &&
+        deleteTarget.status !== 'Annulée' &&
+        Array.isArray(deleteTarget.data?.lines) &&
+        deleteTarget.data.lines.length > 0
+      ) {
+        await onInvoiceStockSync({
+          previousLines: deleteTarget.data.lines,
+          nextLines: [],
+          invoiceCode: deleteTarget.code,
+        }).catch(() => undefined);
+      }
       setItems((prev) => {
         const next = prev.filter((it) => it.id !== deleteTarget.id);
         writeLocalCache(next);
