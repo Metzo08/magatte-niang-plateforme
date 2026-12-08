@@ -1227,7 +1227,7 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                     const imgSrc =
                       Array.isArray((p as any).images) && (p as any).images[0]
                         ? (p as any).images[0]
-                        : '/images/p2m-blocks/bloc-divers.jpg';
+                        : '/p2m-blocks/bloc-divers.jpg';
                     return (
                       <article
                         key={p.id}
