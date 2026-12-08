@@ -70,6 +70,9 @@ export const metadata: Metadata = {
       'max-snippet': -1,
     },
   },
+  verification: {
+    google: '4Fang1I8xSvv5zH0044h5iePC2CAh806uqs8b7smC38',
+  },
   icons: {
     icon: '/favicon.ico',
     shortcut: '/favicon.ico',
