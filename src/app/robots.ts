@@ -10,9 +10,13 @@ export default function robots(): MetadataRoute.Robots {
         allow: '/',
         disallow: [
           '/api/',
+          '/entites/sbs-group/admin',
           '/entites/sbs-industries/admin',
           '/entites/sbs-logistik/admin',
+          '/entites/sbs-labo/admin',
+          '/entites/serma-btp/admin',
           '/entites/p2m/admin',
+          '/entites/pgt/admin',
           '/espace-pro/crm',
           '/paiement/',
           '/panier',

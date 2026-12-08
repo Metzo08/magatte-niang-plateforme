@@ -69,6 +69,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.8,
     },
     {
+      url: `${BASE_URL}/film-institutionnel`,
+      lastModified: now,
+      changeFrequency: 'monthly',
+      priority: 0.8,
+    },
+    {
       url: `${BASE_URL}/publications`,
       lastModified: now,
       changeFrequency: 'monthly',
@@ -106,12 +112,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
   ];
 
-  // Pages individuelles de chaque entité du groupe
+  // Pages individuelles de chaque entité du groupe (priorité maximale)
   const entityRoutes: MetadataRoute.Sitemap = ENTITIES.map((entity) => ({
     url: `${BASE_URL}/entites/${entity.id}`,
     lastModified: now,
     changeFrequency: 'weekly',
-    priority: 0.9,
+    priority: 0.95,
   }));
 
   // Pages des grands chantiers et réalisations BTP
