@@ -19,13 +19,14 @@ import {
   Eye,
   ChevronDown,
   ChevronUp,
+  Package,
 } from 'lucide-react';
 import { Product } from '@/types';
 import { PRODUCTS_P2M } from '@/data/initialData';
 import { ENTITY_GALLERY } from '@/data/siteImages';
 import { store } from '@/lib/store';
 
-export type P2mBlockId = 'carrelage' | 'sanitaire' | 'robinetterie' | 'faience-mosaique';
+export type P2mBlockId = 'carrelage' | 'sanitaire' | 'robinetterie' | 'faience-mosaique' | 'divers';
 
 export interface P2mBlockDefinition {
   id: P2mBlockId;
@@ -50,7 +51,7 @@ export const P2M_BLOCKS: P2mBlockDefinition[] = [
     subtitle: 'Porcelaine pleine masse, céramique vitrifiée, dalles prestige & imitation bois',
     description:
       'Tous nos revêtements de sol et murs de prestige : formats 30×30, 40×40, 60×60, grands formats 60×120 et dalles monumentales 80×240 cm. Finitions polies miroir (Glossy), mates adoucies, antidérapantes R10/R11, effet marbre Calacatta et imitation parquet chêne.',
-    coverImage: '/images/reelles/p2m-005.jpg',
+    coverImage: '/images/p2m-blocks/bloc-carrelage.jpg',
     accentColor: '#C0562F',
     badge: '3 000 à 8 500 F/m² · 80×240 sur mesure',
     highlights: [
@@ -74,7 +75,7 @@ export const P2M_BLOCKS: P2mBlockDefinition[] = [
     subtitle: 'Équipements sanitaires complets en céramique vitrifiée, acrylique & inox',
     description:
       'Équipez intégralement vos salles de bains, toilettes et cuisines : WC suspendus (ESTA 2011), chaises anglaises monoblocs, packs WC au sol, chaises turques, lavabos sur colonne (Partas) ou totem sur pied (ROSEN 3001), vasques à poser (EXELON 7019), baignoires acryliques (SFS-4 DELUX), receveurs de douche (SFST-1) et éviers inox.',
-    coverImage: '/images/reelles/p2m-133.jpg',
+    coverImage: '/images/p2m-blocks/bloc-sanitaire.jpg',
     accentColor: '#1B4965',
     badge: 'Céramique émaillée & Acrylique renforcé',
     highlights: [
@@ -98,7 +99,7 @@ export const P2M_BLOCKS: P2mBlockDefinition[] = [
     subtitle: 'Mitigeurs chromés, colonnes de douche hydromassantes, sets salle de bain & plomberie',
     description:
       'Robinetterie en laiton chromé haute durabilité et accessoires coordonnés : colonnes de douche avec mitigeur ou hydromassantes, mitigeurs muraux douche/bain (AS-105), mitigeurs d’évier (HKI), robinets d’arrêt équerre (S-1003), sets d’accessoires chromés (porte-serviettes, porte-savon, étagères) et raccords de plomberie Pex.',
-    coverImage: '/images/reelles/p2m-135.jpg',
+    coverImage: '/images/p2m-blocks/bloc-robinetterie.jpg',
     accentColor: '#2D6A8E',
     badge: 'Laiton chromé · Cartouche céramique',
     highlights: [
@@ -121,7 +122,7 @@ export const P2M_BLOCKS: P2mBlockDefinition[] = [
     subtitle: 'Faïence murale 3D, mosaïque pâte de verre piscine & parement pierre naturelle',
     description:
       'Sublimez vos murs de salles de bains, crédences de cuisine, piscines et façades intérieures avec nos faïences murales 3D Wall Design Glossy (20×30 cm), nos mosaïques en pâte de verre pour piscines et nos parements décoratifs effet pierre naturelle.',
-    coverImage: '/images/reelles/p2m-083.jpg',
+    coverImage: '/images/p2m-blocks/bloc-faience-mosaique.jpg',
     accentColor: '#1F9D6B',
     badge: 'Murs SDB, Crédences & Piscines',
     highlights: [
@@ -135,12 +136,40 @@ export const P2M_BLOCKS: P2mBlockDefinition[] = [
       { id: 'mosaique', label: 'Mosaïque piscine & Parement pierre' },
     ],
   },
+  {
+    id: 'divers',
+    number: '05',
+    title: 'Bloc Divers · Articles, Finitions & Sélection P2M',
+    shortTitle: 'Bloc Divers',
+    subtitle: 'Articles variés, finitions architecturales, décoration & équipements complémentaires',
+    description:
+      'Découvrez notre sélection évolutive d’articles divers disponibles chez P2M Showroom : colles, joints, profilés de finition, miroirs décoratifs, luminaires, quincaillerie, équipements maison et arrivages spéciaux mis à jour directement par notre équipe.',
+    coverImage: '/images/p2m-blocks/bloc-divers.jpg',
+    accentColor: '#7C3AED',
+    badge: 'Articles variés & arrivages P2M',
+    highlights: [
+      'Colles, joints, profilés & finitions',
+      'Miroirs, luminaires & décoration intérieure',
+      'Articles divers & arrivages exclusifs P2M',
+    ],
+    subFilters: [
+      { id: 'all', label: 'Tous les articles divers' },
+      { id: 'finitions', label: 'Finitions, colles & profilés' },
+      { id: 'deco', label: 'Décoration, miroirs & luminaires' },
+      { id: 'autres', label: 'Autres articles divers' },
+    ],
+  },
 ];
 
 export function classifyP2mProduct(product: Product): P2mBlockId {
   const cat = (product.category || '').toLowerCase();
   const sub = (product.subCategory || '').toLowerCase();
   const name = (product.name || '').toLowerCase();
+
+  // Bloc 5 : Divers (prioritaire si catégorisé explicitement en Divers)
+  if (cat.includes('divers') || sub.includes('divers')) {
+    return 'divers';
+  }
 
   // Bloc 4 : Faïence & Mosaïque
   if (
@@ -265,6 +294,18 @@ function matchesSubFilter(product: Product, blockId: P2mBlockId, subFilterId: st
     }
   }
 
+  if (blockId === 'divers') {
+    if (subFilterId === 'finitions') {
+      return sub.includes('finition') || sub.includes('colle') || sub.includes('joint') || sub.includes('profil') || name.includes('colle') || name.includes('joint') || name.includes('profil');
+    }
+    if (subFilterId === 'deco') {
+      return sub.includes('déco') || sub.includes('deco') || sub.includes('miroir') || sub.includes('lumin') || name.includes('miroir') || name.includes('lampe') || name.includes('luminaire');
+    }
+    if (subFilterId === 'autres') {
+      return true;
+    }
+  }
+
   return true;
 }
 
@@ -278,6 +319,8 @@ function getBlockIcon(id: P2mBlockId) {
       return Droplets;
     case 'faience-mosaique':
       return Sparkles;
+    case 'divers':
+      return Package;
   }
 }
 
@@ -301,6 +344,7 @@ export default function P2mShowroomBlocks({
     sanitaire: 'all',
     robinetterie: 'all',
     'faience-mosaique': 'all',
+    divers: 'all',
   });
   const [searchQuery, setSearchQuery] = useState('');
   const [addedRef, setAddedRef] = useState<string | null>(null);
@@ -323,6 +367,7 @@ export default function P2mShowroomBlocks({
       sanitaire: [],
       robinetterie: [],
       'faience-mosaique': [],
+      divers: [],
     };
     const q = searchQuery.trim().toLowerCase();
 
@@ -457,7 +502,7 @@ export default function P2mShowroomBlocks({
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
           {P2M_BLOCKS.map((block) => {
             const IconComp = getBlockIcon(block.id);
             const count = productsByBlock[block.id]?.length ?? 0;

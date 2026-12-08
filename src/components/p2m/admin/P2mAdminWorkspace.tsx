@@ -38,6 +38,10 @@ import {
   Wallet,
   AlertTriangle,
   PackagePlus,
+  ShoppingBag,
+  Search,
+  Sparkles,
+  Tag,
 } from 'lucide-react';
 
 interface P2mProductRow {
@@ -108,6 +112,7 @@ type P2mTab =
   | 'invoices'
   | 'expenses'
   | 'catalogue'
+  | 'divers'
   | 'needs'
   | 'clients'
   | 'security';
@@ -147,6 +152,79 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
   });
   const [restockBusyId, setRestockBusyId] = useState<string | null>(null);
   const [showAlertsModalBanner, setShowAlertsModalBanner] = useState(true);
+  const [diversSearch, setDiversSearch] = useState('');
+
+  const diversProducts = useMemo(() => {
+    const q = diversSearch.trim().toLowerCase();
+    return products.filter((p) => {
+      const isDivers =
+        (p.category || '').toLowerCase().includes('divers') ||
+        (p.subCategory || '').toLowerCase().includes('divers');
+      if (!isDivers) return false;
+      if (!q) return true;
+      return (
+        (p.name || '').toLowerCase().includes(q) ||
+        (p.ref || '').toLowerCase().includes(q) ||
+        (p.brand || '').toLowerCase().includes(q) ||
+        (p.subCategory || '').toLowerCase().includes(q)
+      );
+    });
+  }, [products, diversSearch]);
+
+  const totalDiversCount = useMemo(
+    () =>
+      products.filter(
+        (p) =>
+          (p.category || '').toLowerCase().includes('divers') ||
+          (p.subCategory || '').toLowerCase().includes('divers')
+      ).length,
+    [products]
+  );
+
+  const openNewDiversModal = () => {
+    setEditingProd(null);
+    setProdForm({
+      ref: `P2M-DIV-${String(Date.now()).slice(-4)}`,
+      name: '',
+      category: 'Divers',
+      subCategory: 'Articles divers',
+      brand: 'P2M Sélection',
+      dimensions: 'Standard',
+      unit: 'pièce',
+      indicativePriceFCFA: 0,
+      isPriceVisible: true,
+      availability: 'En stock',
+      leadTime: 'Disponible immédiat',
+      imageUrl: '',
+      stockKind: 'accessoire_piece',
+      stockQty: 25,
+      alertThreshold: 5,
+    });
+    setShowProdForm(true);
+  };
+
+  const openEditProduct = (p: P2mProductRow) => {
+    const st = extractP2mStock(p);
+    setEditingProd(p);
+    setProdForm({
+      ref: p.ref,
+      name: p.name,
+      category: p.category,
+      subCategory: p.subCategory || 'Standard',
+      brand: p.brand,
+      dimensions: p.dimensions,
+      unit: p.unit,
+      indicativePriceFCFA: Number(p.indicativePriceFCFA) || 0,
+      isPriceVisible: p.isPriceVisible,
+      availability: p.availability,
+      leadTime: p.leadTime,
+      imageUrl: Array.isArray((p as any).images) ? (p as any).images[0] || '' : '',
+      stockKind: st.stockKind,
+      stockQty: st.stockQty,
+      alertThreshold: st.alertThreshold,
+    });
+    setShowProdForm(true);
+  };
 
   const [showClientForm, setShowClientForm] = useState(false);
   const [clientForm, setClientForm] = useState({
@@ -409,6 +487,12 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
               icon: Layers,
               badge: products.length,
             },
+            {
+              key: 'divers' as P2mTab,
+              label: 'Articles Divers (Vente)',
+              icon: ShoppingBag,
+              badge: totalDiversCount,
+            },
             { key: 'needs' as P2mTab, label: 'Besoins P2M', icon: ClipboardList, badge: needs.length },
             { key: 'clients' as P2mTab, label: 'Clients P2M', icon: Users, badge: clients.length },
             { key: 'security' as P2mTab, label: 'Sécurité & Audit', icon: ShieldAlert },
@@ -670,8 +754,11 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                     </label>
                     <select
                       value={
-                        prodForm.subCategory.toLowerCase().includes('faïence') ||
-                        prodForm.subCategory.toLowerCase().includes('mosa')
+                        prodForm.category.toLowerCase().includes('divers') ||
+                        prodForm.subCategory.toLowerCase().includes('divers')
+                          ? 'divers'
+                          : prodForm.subCategory.toLowerCase().includes('faïence') ||
+                            prodForm.subCategory.toLowerCase().includes('mosa')
                           ? 'faience'
                           : prodForm.stockKind === 'carreaux_m2'
                           ? 'carrelage'
@@ -682,7 +769,16 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                       }
                       onChange={(e) => {
                         const v = e.target.value;
-                        if (v === 'carrelage') {
+                        if (v === 'divers') {
+                          setProdForm((p) => ({
+                            ...p,
+                            category: 'Divers',
+                            subCategory: 'Articles divers',
+                            unit: 'pièce',
+                            stockKind: 'accessoire_piece',
+                            alertThreshold: 5,
+                          }));
+                        } else if (v === 'carrelage') {
                           setProdForm((p) => ({
                             ...p,
                             category: 'Revêtements Sols & Murs',
@@ -733,6 +829,9 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                       </option>
                       <option value="faience">
                         Bloc 04 · Faïence &amp; Mosaïque (Stock en m² · Alerte ≤ 200 m²)
+                      </option>
+                      <option value="divers">
+                        Bloc 05 · Divers : Articles variés &amp; finitions (Stock pièces · Alerte ≤ 5)
                       </option>
                     </select>
                   </div>
@@ -1006,6 +1105,402 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                   </tbody>
                 </table>
               </div>
+            </div>
+          ) : tab === 'divers' ? (
+            <div className="space-y-6">
+              {/* Bannière boutique premium Articles Divers P2M */}
+              <div className="relative overflow-hidden rounded-3xl border border-violet-500/30 bg-gradient-to-br from-slate-900 via-violet-950/60 to-slate-900 p-6 sm:p-7 shadow-2xl">
+                <div className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-violet-500/15 blur-3xl pointer-events-none" />
+                <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                  <div className="space-y-2 max-w-2xl">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/20 border border-violet-400/30 px-3 py-1 text-[11px] font-bold text-violet-200">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                      Boutique P2M · Bloc 05 Divers
+                    </span>
+                    <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
+                      Vente d’articles divers &amp; sélection showroom P2M
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                      Publiez et vendez librement tous vos articles complémentaires (finitions, colles,
+                      joints, profilés, miroirs, luminaires, décoration et arrivages spéciaux). Chaque
+                      article créé ici apparaît automatiquement dans le{' '}
+                      <strong className="text-white">Bloc Divers</strong> de la plateforme publique.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <Link
+                      href="/entites/p2m"
+                      target="_blank"
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-xs transition"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Voir le Bloc Divers public</span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={openNewDiversModal}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-violet-500 hover:bg-violet-400 text-white font-bold text-xs shadow-lg shadow-violet-950/50 transition"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Nouvel article divers</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* KPIs rapides Divers */}
+                <div className="relative mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="rounded-2xl bg-slate-950/60 border border-white/10 px-4 py-3 flex items-center justify-between">
+                    <span className="text-xs text-slate-400">Articles publiés</span>
+                    <span className="text-lg font-extrabold font-mono text-white">{totalDiversCount}</span>
+                  </div>
+                  <div className="rounded-2xl bg-slate-950/60 border border-white/10 px-4 py-3 flex items-center justify-between">
+                    <span className="text-xs text-slate-400">Stock total disponible</span>
+                    <span className="text-lg font-extrabold font-mono text-emerald-300">
+                      {diversProducts.reduce((sum, item) => sum + extractP2mStock(item).stockQty, 0)} unités
+                    </span>
+                  </div>
+                  <div className="rounded-2xl bg-slate-950/60 border border-white/10 px-4 py-3 flex items-center justify-between">
+                    <span className="text-xs text-slate-400">Valeur marchande estimée</span>
+                    <span className="text-lg font-extrabold font-mono text-amber-300">
+                      {diversProducts
+                        .reduce(
+                          (sum, item) =>
+                            sum +
+                            (Number(item.indicativePriceFCFA) || 0) * extractP2mStock(item).stockQty,
+                          0
+                        )
+                        .toLocaleString('fr-FR')}{' '}
+                      F
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Barre de recherche */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="relative w-full sm:max-w-md">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={diversSearch}
+                    onChange={(e) => setDiversSearch(e.target.value)}
+                    placeholder="Rechercher un article divers, référence, marque..."
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-violet-400"
+                  />
+                </div>
+                <span className="text-xs text-slate-400">
+                  {diversProducts.length} article{diversProducts.length > 1 ? 's' : ''} affiché
+                  {diversProducts.length > 1 ? 's' : ''}
+                </span>
+              </div>
+
+              {/* Grille de présentation premium des articles Divers */}
+              {diversProducts.length === 0 ? (
+                <div className="rounded-3xl border border-dashed border-slate-700 bg-slate-900/60 p-10 text-center space-y-4">
+                  <div className="mx-auto w-14 h-14 rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-300">
+                    <ShoppingBag className="w-7 h-7" />
+                  </div>
+                  <div className="space-y-1 max-w-md mx-auto">
+                    <h3 className="text-base font-bold text-white">
+                      Aucun article dans la boutique Divers pour le moment
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      Ajoutez votre premier article (miroir, luminaire, colle, profilé, accessoire ou
+                      produit spécial) avec sa photo et son prix en FCFA pour le mettre en vente
+                      immédiatement dans le Bloc Divers de P2M Showroom.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={openNewDiversModal}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-violet-500 hover:bg-violet-400 text-white font-bold text-xs shadow-lg transition"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Ajouter le premier article divers</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {diversProducts.map((p) => {
+                    const stock = extractP2mStock(p);
+                    const imgSrc =
+                      Array.isArray((p as any).images) && (p as any).images[0]
+                        ? (p as any).images[0]
+                        : '/images/p2m-blocks/bloc-divers.jpg';
+                    return (
+                      <article
+                        key={p.id}
+                        className="group rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 hover:border-violet-500/60 shadow-lg hover:shadow-violet-950/40 transition-all flex flex-col"
+                      >
+                        <div className="relative aspect-[16/10] bg-slate-950 overflow-hidden">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={imgSrc}
+                            alt={p.name}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-transparent to-transparent" />
+                          <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-slate-950/85 border border-white/15 text-[10px] font-mono font-bold text-violet-300">
+                            {p.ref}
+                          </span>
+                          <span
+                            className={`absolute top-3 right-3 px-2.5 py-1 rounded-lg text-[10px] font-bold ${
+                              p.availability === 'Rupture'
+                                ? 'bg-rose-500/90 text-white'
+                                : p.availability === 'Stock limité'
+                                ? 'bg-amber-500/90 text-slate-950'
+                                : 'bg-emerald-500/90 text-slate-950'
+                            }`}
+                          >
+                            {p.availability}
+                          </span>
+                          <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/15 backdrop-blur-sm text-[10px] font-semibold text-white">
+                              <Tag className="w-3 h-3 text-amber-300" />
+                              {p.subCategory || 'Articles divers'}
+                            </span>
+                            <span className="text-sm font-black font-mono text-amber-300 drop-shadow">
+                              {Number(p.indicativePriceFCFA || 0).toLocaleString('fr-FR')} F/{p.unit}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="p-4 flex-1 flex flex-col justify-between space-y-4">
+                          <div className="space-y-1">
+                            <div className="text-[11px] font-semibold text-violet-300">
+                              {p.brand} · {p.dimensions || 'Standard'}
+                            </div>
+                            <h3 className="text-sm font-extrabold text-white leading-snug line-clamp-2">
+                              {p.name}
+                            </h3>
+                          </div>
+
+                          <div className="pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`px-2 py-0.5 rounded-full font-mono font-bold text-[11px] border ${
+                                  stock.isOut
+                                    ? 'bg-rose-500/20 border-rose-500/40 text-rose-300'
+                                    : stock.isAlert
+                                    ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                                    : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                                }`}
+                              >
+                                {stock.stockQty} {stock.unitLabel}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={restockBusyId === p.id}
+                                onClick={() => handleAdjustStock(p.id, 'add', 10)}
+                                className="px-2 py-0.5 rounded bg-slate-800 hover:bg-emerald-600/30 border border-slate-700 text-emerald-300 text-[10px] font-bold"
+                                title="Réapprovisionner +10"
+                              >
+                                +10
+                              </button>
+                            </div>
+
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openEditProduct(p)}
+                                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-sky-500/20 text-sky-300 text-[11px] font-bold inline-flex items-center gap-1"
+                              >
+                                <Edit3 className="w-3 h-3" />
+                                <span>Modifier</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget(p)}
+                                className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-600/30 text-rose-400"
+                                title="Supprimer cet article"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Modale dédiée Création / Modification Article Divers */}
+              <AdminCompactModal
+                open={showProdForm}
+                onClose={() => {
+                  setShowProdForm(false);
+                  setEditingProd(null);
+                }}
+                size="md"
+                title={editingProd ? `Modifier ${editingProd.ref}` : 'Nouvel article divers P2M'}
+                subtitle="Publié en direct dans le Bloc 05 Divers sur /entites/p2m"
+              >
+                <form
+                  onSubmit={handleSaveProduct}
+                  className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"
+                >
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">
+                      Référence *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="P2M-DIV-001"
+                      value={prodForm.ref}
+                      onChange={(e) => setProdForm((p) => ({ ...p, ref: e.target.value }))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">
+                      Sous-catégorie *
+                    </label>
+                    <select
+                      value={prodForm.subCategory}
+                      onChange={(e) =>
+                        setProdForm((p) => ({
+                          ...p,
+                          category: 'Divers',
+                          subCategory: e.target.value,
+                        }))
+                      }
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-violet-500/40 text-white"
+                    >
+                      <option value="Articles divers">Articles divers</option>
+                      <option value="Finitions, colles & profilés">Finitions, colles &amp; profilés</option>
+                      <option value="Décoration, miroirs & luminaires">Décoration, miroirs &amp; luminaires</option>
+                      <option value="Quincaillerie & outillage">Quincaillerie &amp; outillage</option>
+                      <option value="Équipements maison & bureau">Équipements maison &amp; bureau</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">
+                      Nom de l’article *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ex : Miroir LED rond 80 cm, Colle carrelage C2S 25 kg..."
+                      value={prodForm.name}
+                      onChange={(e) => setProdForm((p) => ({ ...p, name: e.target.value }))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">
+                      Marque *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={prodForm.brand}
+                      onChange={(e) => setProdForm((p) => ({ ...p, brand: e.target.value }))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">
+                      Format / Dimensions
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ex : Standard, 80 cm, 25 kg..."
+                      value={prodForm.dimensions}
+                      onChange={(e) => setProdForm((p) => ({ ...p, dimensions: e.target.value }))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">
+                      Prix de vente (FCFA) *
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      required
+                      value={prodForm.indicativePriceFCFA}
+                      onChange={(e) =>
+                        setProdForm((p) => ({
+                          ...p,
+                          indicativePriceFCFA: Number(e.target.value) || 0,
+                        }))
+                      }
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-amber-300 font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">
+                      Unité de vente
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="pièce, sac, boîte, lot..."
+                      value={prodForm.unit}
+                      onChange={(e) => setProdForm((p) => ({ ...p, unit: e.target.value }))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-mono text-emerald-300 mb-0.5">
+                      Stock disponible
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={prodForm.stockQty}
+                      onChange={(e) =>
+                        setProdForm((p) => ({ ...p, stockQty: Math.max(0, Number(e.target.value) || 0) }))
+                      }
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-emerald-500/40 text-emerald-300 font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">
+                      Disponibilité
+                    </label>
+                    <select
+                      value={prodForm.availability}
+                      onChange={(e) => setProdForm((p) => ({ ...p, availability: e.target.value }))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
+                    >
+                      <option value="En stock">En stock</option>
+                      <option value="Sur commande">Sur commande</option>
+                      <option value="Stock limité">Stock limité</option>
+                      <option value="Rupture">Rupture</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <ImageUploadField
+                      label="Photo de l’article divers"
+                      value={prodForm.imageUrl}
+                      onChange={(url) => setProdForm((p) => ({ ...p, imageUrl: url }))}
+                      onNotify={notify}
+                    />
+                  </div>
+                  <div className="sm:col-span-2 flex justify-end gap-2 pt-2.5 border-t border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowProdForm(false);
+                        setEditingProd(null);
+                      }}
+                      className="px-3.5 py-1.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-300"
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-4 py-1.5 rounded-xl bg-violet-500 hover:bg-violet-400 text-white font-bold inline-flex items-center gap-1.5"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>{editingProd ? 'Enregistrer' : 'Publier l’article'}</span>
+                    </button>
+                  </div>
+                </form>
+              </AdminCompactModal>
             </div>
           ) : tab === 'needs' ? (
             <div className="space-y-4">
