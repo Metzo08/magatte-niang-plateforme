@@ -24,6 +24,7 @@ import LoadingSpinner from '@/components/common/LoadingSpinner';
 import ErrorMessage from '@/components/common/ErrorMessage';
 import PhotoLightbox from '@/components/common/PhotoLightbox';
 import SbsPresentationGallery from '@/components/sbs/SbsPresentationGallery';
+import SbsLocauxAndTeamShowcase from '@/components/sbs/SbsLocauxAndTeamShowcase';
 import SbsLogistikGallery from '@/components/sbs/SbsLogistikGallery';
 import SbsIndustriesPublicCatalog from '@/components/sbs/SbsIndustriesPublicCatalog';
 import SbsLaboGalleryCategories from '@/components/sbs/SbsLaboGalleryCategories';
@@ -425,6 +426,16 @@ export default function EntityDetailPage({ params }: { params: Promise<{ id: str
             </div>
           )}
         </section>
+      )}
+
+      {/* LOCAUX DEFILANTS & PERSONNEL POUR SBS GROUP, SBS INDUSTRIES ET SBS LOGISTIK */}
+      {(id === 'sbs-group' || id === 'sbs-industries' || id === 'sbs-logistik') && (
+        <SbsLocauxAndTeamShowcase
+          showLocaux={true}
+          showTeam={true}
+          defaultCategory={id === 'sbs-group' ? 'all' : 'filiales'}
+          onOpenLightbox={(images, index, title) => setLightbox({ images, index, title })}
+        />
       )}
 
       {/* CATALOGUE MATÉRIEL & ENGINS LOURDS VALORISÉ PHOTO PAR PHOTO POUR SB-S LOGISTIK */}

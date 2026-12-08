@@ -29,6 +29,7 @@ import { useProjects } from '@/hooks/useProjects';
 import { ENTITIES } from '@/data/initialData';
 import { SITE_IMAGES, EXPERTISE_IMAGES, PHOTOS_REELLES } from '@/data/siteImages';
 import { EcosystemPromoVideoPlayer } from '@/components/video/EcosystemPromoVideoPlayer';
+import SbsLocauxAndTeamShowcase from '@/components/sbs/SbsLocauxAndTeamShowcase';
 import PhotoLightbox from '@/components/common/PhotoLightbox';
 
 export default function HomePage() {
@@ -800,6 +801,9 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* SECTION 7B: LOCAUX SB-S GROUP (SLIDES) & PERSONNEL SB-S GROUP, INDUSTRIE & LOGISTIK */}
+      <SbsLocauxAndTeamShowcase showLocaux={true} showTeam={true} defaultCategory="all" />
 
       {/* SECTION 8: CONTACT */}
       <section className="max-w-editorial mx-auto px-4 sm:px-6 lg:px-8 pb-16">
