@@ -13,7 +13,12 @@ export async function GET(
     const idx = Math.max(0, Number.parseInt(rawIdx || '0', 10) || 0);
 
     const rows = await prisma.$queryRaw<Array<{ img: string | null }>>`
-      SELECT "images"->>${idx} AS img
+      SELECT
+        CASE
+          WHEN jsonb_typeof("images") = 'array'
+            THEN "images"->>CAST(${idx} AS INTEGER)
+          ELSE NULL
+        END AS img
       FROM "Product"
       WHERE "id" = ${id}
       LIMIT 1
