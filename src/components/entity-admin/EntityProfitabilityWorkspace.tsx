@@ -309,6 +309,7 @@ export function EntityProfitabilityWorkspace({
   const [dPaymentMethod, setDPaymentMethod] = useState('Virement bancaire');
   const [dAmountPaid, setDAmountPaid] = useState(0);
   const [dApplyTva, setDApplyTva] = useState(true);
+  const [dIsReceipt, setDIsReceipt] = useState(false);
   const [dNotes, setDNotes] = useState('');
   const [dLines, setDLines] = useState<ProfitabilityLine[]>([
     { description: '', qty: 1, unit: cfg.units[0], unitCostFCFA: 0, unitPrice: 0 },
@@ -870,6 +871,7 @@ export function EntityProfitabilityWorkspace({
       setDPaymentMethod(d.paymentMethod || 'Virement bancaire');
       setDAmountPaid(Number(d.amountPaidFCFA) || 0);
       setDApplyTva(d.applyTva !== false);
+      setDIsReceipt(d.docType === 'Reçu de paiement' || Boolean(d.isReceipt));
       setDNotes(d.notes || '');
       setDLines(
         Array.isArray(d.lines) && d.lines.length > 0
@@ -895,6 +897,7 @@ export function EntityProfitabilityWorkspace({
       setDPaymentMethod('Virement bancaire');
       setDAmountPaid(0);
       setDApplyTva(true);
+      setDIsReceipt(false);
       setDNotes('');
       setDLines([
         { description: '', qty: 1, unit: cfg.units[0], unitCostFCFA: 0, unitPrice: 0 },
@@ -949,7 +952,8 @@ export function EntityProfitabilityWorkspace({
             ? totalTTC
             : Math.min(totalTTC, Math.max(0, Number(dAmountPaid) || 0))
           : 0;
-      const label = docModalType === 'quote' ? 'Devis' : 'Facture';
+      const isReceiptDoc = docModalType === 'invoice' && dIsReceipt;
+      const label = docModalType === 'quote' ? 'Devis' : isReceiptDoc ? 'Reçu de paiement' : 'Facture';
       const title = dTitle.trim() || `${label} — ${dClientName.trim()}`;
 
       // Keep legacy recordType if editing a legacy Devis stored under 'invoice'
@@ -962,7 +966,8 @@ export function EntityProfitabilityWorkspace({
           code: dCode.trim(),
           status: dStatus,
           data: {
-            docType: docModalType === 'quote' ? 'Devis' : 'Facture',
+            docType: label,
+            isReceipt: isReceiptDoc,
             docDate: dDate,
             clientName: dClientName.trim(),
             clientPhone: dClientPhone.trim(),
@@ -1233,7 +1238,15 @@ export function EntityProfitabilityWorkspace({
   const printClientDocument = (doc: WorkspaceItem, kind: 'quote' | 'invoice') => {
     const d = doc.data || {};
     const lines: ProfitabilityLine[] = Array.isArray(d.lines) ? d.lines : [];
-    const docLabel = kind === 'quote' ? 'DEVIS / PRO FORMA' : 'FACTURE';
+    const isReceipt = kind === 'invoice' && (d.docType === 'Reçu de paiement' || Boolean(d.isReceipt));
+    const hasTva = d.applyTva !== false;
+    const taxTag = hasTva ? 'TTC' : 'HT';
+    const docLabel =
+      kind === 'quote'
+        ? `DEVIS / PRO FORMA (${taxTag})`
+        : isReceipt
+          ? `REÇU DE PAIEMENT (${taxTag})`
+          : `FACTURE (${taxTag})`;
     const w = window.open('', '_blank', 'width=900,height=720');
     if (!w) return;
     w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${escapeHtml(doc.code)} — ${escapeHtml(cfg.name)}</title>
@@ -1245,7 +1258,7 @@ export function EntityProfitabilityWorkspace({
       table{width:100%;border-collapse:collapse;margin-bottom:16px}
       th{background:#0f172a;color:#fff;padding:8px;text-align:left;font-size:11px}
       td{border-bottom:1px solid #e2e8f0;padding:8px} .r{text-align:right}
-      .tot{width:310px;margin-left:auto;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden}
+      .tot{width:330px;margin-left:auto;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden}
       .tot div{display:flex;justify-content:space-between;padding:7px 12px;border-bottom:1px solid #e2e8f0}
       .tot .ttc{background:#0f172a;color:#fff;font-weight:700;font-size:14px}
       .note{margin-top:16px;padding:10px 12px;border-left:3px solid #0284c7;background:#f0f9ff;font-size:11px}
@@ -1278,11 +1291,14 @@ export function EntityProfitabilityWorkspace({
       </tbody></table>
       <div class="tot">
         <div><span>Total HT</span><span>${formatFCFAPrint(d.subtotalHT || 0)}</span></div>
-        ${d.applyTva !== false ? `<div><span>TVA (18 %)</span><span>${formatFCFAPrint(d.tvaAmount || 0)}</span></div>` : ''}
-        <div class="ttc"><span>${kind === 'quote' ? 'TOTAL PRO FORMA' : 'NET À PAYER'}</span><span>${formatFCFAPrint(d.totalTTC || 0)}</span></div>
+        ${hasTva ? `<div><span>TVA (18 %)</span><span>${formatFCFAPrint(d.tvaAmount || 0)}</span></div>` : `<div style="color:#64748b"><span>TVA (Hors Taxe)</span><span>Non applicable</span></div>`}
+        <div class="ttc"><span>${kind === 'quote' ? `TOTAL PRO FORMA (${taxTag})` : isReceipt ? `MONTANT REÇU (${taxTag})` : `NET À PAYER (${taxTag})`}</span><span>${formatFCFAPrint(d.totalTTC || 0)}</span></div>
         ${kind === 'invoice' && Number(d.amountPaidFCFA) > 0 ? `<div><span>Déjà réglé</span><span>${formatFCFAPrint(d.amountPaidFCFA)}</span></div><div><span><strong>Reste dû</strong></span><span><strong>${formatFCFAPrint(Math.max(0, (Number(d.totalTTC) || 0) - (Number(d.amountPaidFCFA) || 0)))}</strong></span></div>` : ''}
       </div>
-      ${d.notes ? `<div class="note"><strong>Observations :</strong> ${escapeHtml(d.notes)}</div>` : ''}
+      <div class="note">
+        <strong>${isReceipt ? 'Quittance :' : 'Arrêté :'}</strong> ${isReceipt ? 'Reçu la somme totale de' : 'Arrêté le présent document à la somme de'} <strong>${formatFCFAPrint(d.totalTTC || 0)} ${taxTag}</strong>.
+        ${d.notes ? `<br><strong>Observations :</strong> ${escapeHtml(d.notes)}` : ''}
+      </div>
       <div style="margin-top:28px;text-align:right"><button onclick="window.print()" style="padding:10px 18px;background:#0f172a;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:700">Imprimer / Enregistrer PDF</button></div>
     </body></html>`);
     w.document.close();
@@ -2914,14 +2930,30 @@ export function EntityProfitabilityWorkspace({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-950 border border-slate-800 rounded-xl p-2.5">
-              <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={dApplyTva}
-                  onChange={(e) => setDApplyTva(e.target.checked)}
-                />
-                Appliquer TVA 18 % (SYSCOHADA)
-              </label>
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={dApplyTva}
+                    onChange={(e) => setDApplyTva(e.target.checked)}
+                  />
+                  {dApplyTva ? 'Avec TVA 18 % (TTC)' : 'Sans TVA 0 % (Hors Taxe)'}
+                </label>
+                {docModalType === 'invoice' && (
+                  <label className="inline-flex items-center gap-2 text-xs text-amber-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={dIsReceipt}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setDIsReceipt(checked);
+                        if (checked) setDApplyTva(false);
+                      }}
+                    />
+                    Reçu de paiement (Hors Taxe)
+                  </label>
+                )}
+              </div>
 
               <div className="flex flex-wrap items-center gap-4 text-xs">
                 <div>
@@ -2940,10 +2972,10 @@ export function EntityProfitabilityWorkspace({
                 </div>
                 <div className="text-right">
                   <div className="text-[11px] text-slate-400">
-                    HT : {formatFCFA(draftHT)} {dApplyTva ? `· TVA : ${formatFCFA(draftTVA)}` : ''}
+                    HT : {formatFCFA(draftHT)} {dApplyTva ? `· TVA : ${formatFCFA(draftTVA)}` : '· Sans TVA (HT)'}
                   </div>
                   <div className="text-sm font-black text-emerald-400 font-mono">
-                    Total TTC : {formatFCFA(draftTTC)}
+                    {dApplyTva ? 'Total TTC' : 'Total HT'} : {formatFCFA(draftTTC)}
                   </div>
                 </div>
               </div>

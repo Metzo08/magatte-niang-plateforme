@@ -77,8 +77,8 @@ export function printTileQuote(q: TileQuote) {
 
   <table class="totals" style="width:340px; margin-left:auto;">
     <tr><td class="lbl">Total HT</td><td class="num">${fmt(q.totalHT)} FCFA</td></tr>
-    <tr><td class="lbl">TVA (${Math.round(q.tauxTva * 100)} %)</td><td class="num">${fmt(q.tva)} FCFA</td></tr>
-    <tr><td class="lbl ttc">TOTAL TTC</td><td class="num ttc">${fmt(q.totalTTC)} FCFA</td></tr>
+    ${q.tauxTva > 0 ? `<tr><td class="lbl">TVA (${Math.round(q.tauxTva * 100)} %)</td><td class="num">${fmt(q.tva)} FCFA</td></tr>` : `<tr><td class="lbl">TVA (Hors Taxe)</td><td class="num">Non applicable</td></tr>`}
+    <tr><td class="lbl ttc">${q.tauxTva > 0 ? 'TOTAL TTC' : 'TOTAL HT'}</td><td class="num ttc">${fmt(q.tauxTva > 0 ? q.totalTTC : q.totalHT)} FCFA ${q.tauxTva > 0 ? 'TTC' : 'HT'}</td></tr>
   </table>
 
   ${poidsTotal > 0 ? `<p class="co">Poids total estimé : ${fmt(poidsTotal)} kg</p>` : ''}

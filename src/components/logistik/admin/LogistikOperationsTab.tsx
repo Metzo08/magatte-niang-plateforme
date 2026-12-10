@@ -76,6 +76,7 @@ export function LogistikOperationsTab({
     operatorFee: 0,
     cautionAmount: 0,
     discountFCFA: 0,
+    taxRate: 18,
     notes: '',
     items: [{ equipmentId: '', code: 'LOC', title: '', brand: '', qty: 1, days: 5, unitRateFCFA: 100000 }],
   });
@@ -626,7 +627,7 @@ export function LogistikOperationsTab({
               </button>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
               <div>
                 <label className="block text-[10px] text-slate-400 mb-1">Transport / Porte-char</label>
                 <input
@@ -667,6 +668,17 @@ export function LogistikOperationsTab({
                   className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono"
                 />
               </div>
+              <div>
+                <label className="block text-[10px] text-slate-400 mb-1">Régime TVA</label>
+                <select
+                  value={quoteForm.taxRate}
+                  onChange={(e) => setQuoteForm((p) => ({ ...p, taxRate: Number(e.target.value) }))}
+                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"
+                >
+                  <option value={18}>Avec TVA 18% (TTC)</option>
+                  <option value={0}>Sans TVA 0% (Hors Taxe / Reçu)</option>
+                </select>
+              </div>
             </div>
 
             <button
@@ -674,7 +686,7 @@ export function LogistikOperationsTab({
               disabled={busyId === 'create-quote'}
               className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
             >
-              Enregistrer et chiffrer le devis (TVA 18%)
+              {quoteForm.taxRate > 0 ? 'Enregistrer et chiffrer le devis (TTC 18%)' : 'Enregistrer et chiffrer le devis (Hors Taxe)'}
             </button>
           </form>
         )}
@@ -700,7 +712,7 @@ export function LogistikOperationsTab({
                 <div className="text-sm font-bold text-white">
                   {q.clientName} {q.clientCompany ? `- ${q.clientCompany}` : ''} ·{' '}
                   <span className="text-amber-400 font-mono">
-                    {q.totalTTC.toLocaleString('fr-FR')} FCFA TTC
+                    {q.totalTTC.toLocaleString('fr-FR')} FCFA {Number(q.taxRate ?? 18) > 0 ? 'TTC' : 'HT'}
                   </span>
                 </div>
                 <div className="text-xs text-slate-400 font-mono">
