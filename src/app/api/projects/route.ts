@@ -1,4 +1,4 @@
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { PROJECTS } from '@/data/initialData';
 import { apiHandler } from '@/lib/utils';
@@ -59,13 +59,25 @@ export async function GET(request: NextRequest) {
           const extras = dbProjects.filter(
             (p: any) => !seenIds.has(p.id) && !seenSlugs.has(p.slug)
           );
-          return [...staticProjects, ...extras];
+          return NextResponse.json([...staticProjects, ...extras], {
+            headers: {
+              'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=600',
+            },
+          });
         }
-        return staticProjects;
+        return NextResponse.json(staticProjects, {
+          headers: {
+            'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=600',
+          },
+        });
       } catch {
         // En cas d'erreur DB, renvoyer la liste FILTRÉE par entité,
         // jamais la liste complète non filtrée.
-        return staticProjects;
+        return NextResponse.json(staticProjects, {
+          headers: {
+            'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=600',
+          },
+        });
       }
     },
     'Projects GET'

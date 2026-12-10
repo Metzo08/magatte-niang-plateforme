@@ -16,9 +16,9 @@ export function useProducts(params?: { category?: string; availability?: string 
   const { data, isPending, isError, error } = useQuery({
     queryKey: ['products', params?.category ?? null, params?.availability ?? null],
     queryFn: () => productsAPI.getAll(params),
-    staleTime: 0,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: true,
+    staleTime: 60_000,
+    gcTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
   });
 
   // N'utiliser le fallback statique qu'en cas d'erreur réseau/API :
@@ -39,9 +39,9 @@ export function useProduct(id: string | null) {
     queryKey: ['product', id],
     queryFn: () => productsAPI.getById(id as string),
     enabled: !!id,
-    staleTime: 0,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: true,
+    staleTime: 60_000,
+    gcTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
   });
 
   const product = data !== undefined ? data : isError ? staticProduct : null;

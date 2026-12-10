@@ -3,6 +3,7 @@ import { z } from 'zod';
 import prisma from '@/lib/db';
 import { getAuthenticatedEntityManager, getRequestIp } from '@/lib/entityAuth';
 import { ensureLogistikSeeded, recordLogistikAudit } from '@/lib/logistikBootstrap';
+import { sanitizeLogistikImage } from '@/lib/sbsLightMedia';
 import {
   createFallbackLogistikEquipment,
   deleteFallbackLogistikEquipment,
@@ -73,7 +74,7 @@ export async function POST(req: Request) {
         getRequestIp(req)
       );
 
-      return NextResponse.json({ item }, { status: 201 });
+      return NextResponse.json({ item: sanitizeLogistikImage(item) }, { status: 201 });
     } catch {
       const item = createFallbackLogistikEquipment(d, manager.displayName || manager.username);
       return NextResponse.json({ item, dbOfflineMode: true }, { status: 201 });
@@ -119,11 +120,18 @@ export async function PUT(req: Request) {
     }
 
     const { id, ...rest } = parsed.data;
+    const updateData = { ...rest };
+    if (
+      typeof updateData.imageUrl === 'string' &&
+      updateData.imageUrl.trim().startsWith('/api/sbs-logistik/equipment/')
+    ) {
+      delete updateData.imageUrl;
+    }
     try {
       const item = await prisma.logistikEquipment.update({
         where: { id },
         data: {
-          ...rest,
+          ...updateData,
           updatedBy: manager.displayName || manager.username,
         },
       });
@@ -135,7 +143,7 @@ export async function PUT(req: Request) {
         getRequestIp(req)
       );
 
-      return NextResponse.json({ item });
+      return NextResponse.json({ item: sanitizeLogistikImage(item) });
     } catch {
       const item = updateFallbackLogistikEquipment(id, rest, manager.displayName || manager.username);
       return NextResponse.json({ item, dbOfflineMode: true });

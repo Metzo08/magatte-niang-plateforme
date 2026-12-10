@@ -7,7 +7,6 @@ import { ensureP2mSeeded } from '@/lib/p2mBootstrap';
 import { getAuthenticatedEntityManager } from '@/lib/entityAuth';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 0;
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -24,7 +23,11 @@ export async function GET(request: NextRequest) {
 
         const dbProducts = await findP2mProductsLight(where);
         // Retourner strictement ce qui est en base (même vide si l'admin a tout supprimé)
-        return dbProducts;
+        return NextResponse.json(dbProducts, {
+          headers: {
+            'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=300',
+          },
+        });
       } catch (err) {
         console.error('Products GET DB fallback:', err);
         let fallback = getFallbackP2mProducts();

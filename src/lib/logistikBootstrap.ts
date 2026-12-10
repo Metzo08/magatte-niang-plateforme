@@ -4,6 +4,7 @@ import { ensureNeonTablesExist } from '@/lib/ensureNeonSchema';
 import { SBS_LOGISTIK_ITEMS, SbsLogistikEquipmentItem } from '@/data/sbsLogistikData';
 
 let seedPromise: Promise<void> | null = null;
+let logistikSeedDone = false;
 
 const KNOWN_BRANDS = [
   'Samsung',
@@ -101,6 +102,7 @@ export function inferDailyRateFromItem(item: SbsLogistikEquipmentItem): {
 }
 
 export async function ensureLogistikSeeded(): Promise<void> {
+  if (logistikSeedDone) return;
   if (!seedPromise) {
     seedPromise = runLogistikSeed().finally(() => {
       seedPromise = null;
@@ -176,6 +178,8 @@ async function runLogistikSeed(): Promise<void> {
       },
     });
   }
+
+  logistikSeedDone = true;
 }
 
 export async function recordLogistikAudit(

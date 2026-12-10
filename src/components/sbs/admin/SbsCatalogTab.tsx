@@ -292,6 +292,8 @@ export default function SbsCatalogTab({
                           <img
                             src={p.imageUrl}
                             alt={p.name}
+                            loading="lazy"
+                            decoding="async"
                             className="w-9 h-9 rounded object-cover border border-neutral-200 dark:border-brand-700 shrink-0"
                           />
                         )}

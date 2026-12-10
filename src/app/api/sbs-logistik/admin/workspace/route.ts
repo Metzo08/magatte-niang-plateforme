@@ -9,6 +9,7 @@ import {
 } from '@/lib/entityAuth';
 import { ensureLogistikSeeded, recordLogistikAudit } from '@/lib/logistikBootstrap';
 import { getFallbackLogistikEquipment } from '@/lib/fallbackCatalogStore';
+import { findLogistikEquipmentLight } from '@/lib/sbsLightMedia';
 
 export async function GET() {
   const manager = await getAuthenticatedEntityManager('sbs-logistik');
@@ -32,9 +33,7 @@ export async function GET() {
       afterSalesLogs,
       auditLogs,
     ] = await Promise.all([
-      prisma.logistikEquipment.findMany({
-        orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }],
-      }),
+      findLogistikEquipmentLight(),
       prisma.logistikClient.findMany({ orderBy: { createdAt: 'desc' } }),
       prisma.logistikNeedExpression.findMany({ orderBy: { createdAt: 'desc' } }),
       prisma.logistikQuote.findMany({ orderBy: { createdAt: 'desc' } }),

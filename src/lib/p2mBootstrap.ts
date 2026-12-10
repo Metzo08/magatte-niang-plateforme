@@ -9,8 +9,10 @@ import {
 import { PRODUCTS_P2M } from '@/data/initialData';
 
 let p2mSeedPromise: Promise<void> | null = null;
+let p2mSeedDone = false;
 
 export async function ensureP2mSeeded(): Promise<void> {
+  if (p2mSeedDone) return;
   if (!p2mSeedPromise) {
     p2mSeedPromise = runP2mSeed().finally(() => {
       p2mSeedPromise = null;
@@ -100,6 +102,8 @@ async function runP2mSeed(): Promise<void> {
       },
     });
   }
+
+  p2mSeedDone = true;
 }
 
 export async function recordP2mAudit(

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import prisma from '@/lib/db';
 import { getAuthenticatedSbsManager, getClientIp } from '@/lib/sbsAuth';
 import { getSbsProducts, recordSbsAudit } from '@/lib/sbsDbBootstrap';
+import { sanitizeSbsProductImage } from '@/lib/sbsLightMedia';
 import {
   createFallbackSbsProduct,
   deleteFallbackSbsProduct,
@@ -97,7 +98,7 @@ export async function POST(req: NextRequest) {
 
       await recordSbsAudit('PRODUCT_CREATED', manager.username, { code: created.code, name: created.name }, getClientIp(req));
       const products = await getSbsProducts();
-      return NextResponse.json({ ok: true, product: created, products }, { status: 201 });
+      return NextResponse.json({ ok: true, product: sanitizeSbsProductImage(created), products }, { status: 201 });
     } catch {
       const created = createFallbackSbsProduct(d);
       return NextResponse.json(
@@ -125,6 +126,9 @@ export async function PUT(req: NextRequest) {
     }
     const d = parsed.data;
     try {
+      const shouldPreserveImage =
+        typeof d.imageUrl === 'string' &&
+        d.imageUrl.trim().startsWith('/api/sbs-industrie/products/');
       const updated = await prisma.sbsProduct.update({
         where: { id: d.id },
         data: {
@@ -142,7 +146,7 @@ export async function PUT(req: NextRequest) {
           isPublished: d.isPublished ?? true,
           availability: d.availability,
           isRental: d.isRental ?? d.family === 'location',
-          imageUrl: d.imageUrl ?? null,
+          ...(shouldPreserveImage ? {} : { imageUrl: d.imageUrl ?? null }),
           description: d.description ?? null,
           hasFormulation: d.hasFormulation,
           isSolidBlock: d.isSolidBlock,
@@ -164,7 +168,7 @@ export async function PUT(req: NextRequest) {
         getClientIp(req)
       );
       const products = await getSbsProducts();
-      return NextResponse.json({ ok: true, product: updated, products });
+      return NextResponse.json({ ok: true, product: sanitizeSbsProductImage(updated), products });
     } catch {
       const updated = updateFallbackSbsProduct(d);
       return NextResponse.json({

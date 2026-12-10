@@ -35,16 +35,23 @@ export async function GET() {
         sortOrder: p.sortOrder,
       }));
 
-    return NextResponse.json({
-      company: {
-        name: config.companyName,
-        phone: config.phone,
-        whatsapp: config.whatsapp,
-        address: config.address,
-        deliveryZone: config.deliveryZone,
+    return NextResponse.json(
+      {
+        company: {
+          name: config.companyName,
+          phone: config.phone,
+          whatsapp: config.whatsapp,
+          address: config.address,
+          deliveryZone: config.deliveryZone,
+        },
+        products: publicProducts,
       },
-      products: publicProducts,
-    });
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=300',
+        },
+      }
+    );
   } catch (err) {
     console.error('SBS Public GET error, using static fallback:', err);
     return NextResponse.json({

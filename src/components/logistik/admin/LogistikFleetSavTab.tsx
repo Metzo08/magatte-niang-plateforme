@@ -885,6 +885,8 @@ export function LogistikFleetSavTab({
                       <img
                         src={eq.imageUrl}
                         alt={eq.title}
+                        loading="lazy"
+                        decoding="async"
                         className="w-10 h-10 rounded-lg object-cover border border-slate-700 shrink-0 bg-slate-950"
                         onError={(e) => {
                           (e.target as HTMLElement).style.display = 'none';

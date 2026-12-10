@@ -17,13 +17,21 @@ export async function GET() {
         const dbItem = (entities as any[]).find((e) => e.id === staticItem.id);
         return dbItem ? { ...dbItem, ...staticItem } : staticItem;
       });
-      return NextResponse.json(merged);
+      return NextResponse.json(merged, {
+        headers: {
+          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=600',
+        },
+      });
     }
   } catch {
     // Si la DB est lente ou indisponible, fallback direct sans latence
   }
 
-  return NextResponse.json(ENTITIES);
+  return NextResponse.json(ENTITIES, {
+    headers: {
+      'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=600',
+    },
+  });
 }
 
 export async function POST(request: NextRequest) {

@@ -865,6 +865,8 @@ export function SbsLogistikGallery() {
                     : activePhoto.imageUrl
                 }
                 alt={activePhoto.title}
+                loading="lazy"
+                decoding="async"
                 onClick={() => setModalZoomed((z) => !z)}
                 className="block mx-auto object-contain"
                 style={

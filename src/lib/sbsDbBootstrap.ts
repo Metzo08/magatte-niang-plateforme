@@ -11,13 +11,17 @@ import {
   SbsProductItem,
 } from '@/lib/sbsErpDefaults';
 
+import { findSbsProductsLight } from '@/lib/sbsLightMedia';
+
 let seedInFlight: Promise<void> | null = null;
+let sbsSeedDone = false;
 
 /**
  * Initialise les données SBS Industrie en base PostgreSQL de manière idempotente
  * et protégée contre les exécutions concurrentes (premier démarrage / déploiement).
  */
 export async function ensureSbsSeeded(): Promise<void> {
+  if (sbsSeedDone) return;
   if (!seedInFlight) {
     seedInFlight = runEnsureSbsSeeded().finally(() => {
       seedInFlight = null;
@@ -124,6 +128,8 @@ async function runEnsureSbsSeeded(): Promise<void> {
       },
     });
   }
+
+  sbsSeedDone = true;
 }
 
 export async function getSbsConfig(): Promise<SbsFactoryConfigData> {
@@ -152,7 +158,7 @@ export async function getSbsConfig(): Promise<SbsFactoryConfigData> {
 
 export async function getSbsProducts(): Promise<SbsProductItem[]> {
   await ensureSbsSeeded();
-  const rows = await prisma.sbsProduct.findMany({ orderBy: { sortOrder: 'asc' } });
+  const rows = await findSbsProductsLight();
   return rows.map((r) => ({
     ...r,
     family: r.family as SbsProductItem['family'],
