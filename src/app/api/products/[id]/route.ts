@@ -4,6 +4,7 @@ import { PRODUCTS_P2M } from '@/data/initialData';
 import { apiHandler } from '@/lib/utils';
 import { ensureP2mSeeded, recordP2mAudit } from '@/lib/p2mBootstrap';
 import { getAuthenticatedEntityManager, getRequestIp } from '@/lib/entityAuth';
+import { findP2mProductsLight, sanitizeProductImages } from '@/lib/p2mLightProducts';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -18,9 +19,8 @@ export async function GET(
     async () => {
       try {
         await ensureP2mSeeded();
-        const product = await prisma.product.findUnique({
-          where: { id },
-        });
+        const products = await findP2mProductsLight({ id });
+        const product = products[0];
         if (!product) {
           throw new Error('Product not found');
         }
@@ -71,7 +71,7 @@ export async function PUT(
       { id: product.id, ref: product.ref },
       getRequestIp(request)
     );
-    return product;
+    return sanitizeProductImages(product);
   }, 'Product PUT');
 }
 

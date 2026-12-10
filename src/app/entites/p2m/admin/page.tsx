@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { EntityAdminLogin } from '@/components/entity-admin/EntityAdminLogin';
 import { P2mAdminWorkspace } from '@/components/p2m/admin/P2mAdminWorkspace';
 
@@ -32,9 +32,13 @@ export default function P2mAdminPage() {
     );
   }
 
+  const handleLogout = useCallback(() => {
+    setAuthenticated(false);
+  }, []);
+
   if (!authenticated) {
     return <EntityAdminLogin entityId="p2m" onSuccess={() => setAuthenticated(true)} />;
   }
 
-  return <P2mAdminWorkspace onLogout={() => setAuthenticated(false)} />;
+  return <P2mAdminWorkspace onLogout={handleLogout} />;
 }

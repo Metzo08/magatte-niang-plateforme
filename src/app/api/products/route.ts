@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db';
+import { findP2mProductsLight, sanitizeProductImages } from '@/lib/p2mLightProducts';
 import { getFallbackP2mProducts } from '@/lib/fallbackCatalogStore';
 import { apiHandler } from '@/lib/utils';
 import { ensureP2mSeeded } from '@/lib/p2mBootstrap';
@@ -21,10 +22,7 @@ export async function GET(request: NextRequest) {
         if (category) where.category = category;
         if (availability) where.availability = availability;
 
-        const dbProducts = await prisma.product.findMany({
-          where,
-          orderBy: { createdAt: 'asc' },
-        });
+        const dbProducts = await findP2mProductsLight(where);
         // Retourner strictement ce qui est en base (même vide si l'admin a tout supprimé)
         return dbProducts;
       } catch (err) {
@@ -53,6 +51,6 @@ export async function POST(request: NextRequest) {
     const product = await prisma.product.create({
       data: body,
     });
-    return product;
+    return sanitizeProductImages(product);
   }, 'Products POST');
 }

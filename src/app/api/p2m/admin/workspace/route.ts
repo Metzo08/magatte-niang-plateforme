@@ -9,6 +9,7 @@ import {
 } from '@/lib/entityAuth';
 import { ensureP2mSeeded, recordP2mAudit } from '@/lib/p2mBootstrap';
 import { getFallbackP2mProducts } from '@/lib/fallbackCatalogStore';
+import { findP2mProductsLight } from '@/lib/p2mLightProducts';
 
 export async function GET() {
   const manager = await getAuthenticatedEntityManager('p2m');
@@ -19,7 +20,7 @@ export async function GET() {
   try {
     await ensureP2mSeeded();
     const [products, clients, needs, ordersInvoices, auditLogs] = await Promise.all([
-      prisma.product.findMany({ orderBy: { createdAt: 'asc' } }),
+      findP2mProductsLight(),
       prisma.p2mClient.findMany({ orderBy: { createdAt: 'desc' } }),
       prisma.p2mNeedExpression.findMany({ orderBy: { createdAt: 'desc' } }),
       prisma.p2mOrderInvoice.findMany({ orderBy: { createdAt: 'desc' } }),

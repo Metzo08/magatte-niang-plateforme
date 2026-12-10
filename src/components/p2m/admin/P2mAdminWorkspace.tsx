@@ -121,6 +121,7 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<P2mTab>('dashboard');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; err?: boolean } | null>(null);
 
   const [products, setProducts] = useState<P2mProductRow[]>([]);
@@ -246,21 +247,27 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
   };
 
   const loadWorkspace = useCallback(async () => {
+    setLoadError(null);
     try {
       const res = await fetch('/api/p2m/admin/workspace', { cache: 'no-store' });
       if (res.status === 401) {
         onLogout();
         return;
       }
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || `Erreur serveur HTTP ${res.status}`);
+      }
       if (data.manager?.displayName) setManagerName(data.manager.displayName);
       setProducts(data.products || []);
       setNeeds(data.needs || []);
       setClients(data.clients || []);
       setDocs(data.ordersInvoices || []);
       setAuditLogs(data.auditLogs || []);
-    } catch {
-      notify('Erreur synchronisation P2M.', true);
+    } catch (err: any) {
+      const msg = err?.message || 'Erreur synchronisation P2M.';
+      setLoadError(msg);
+      notify(msg, true);
     } finally {
       setLoading(false);
     }
@@ -626,6 +633,22 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
           )}
           {loading ? (
             <div className="py-20 text-center text-sm text-slate-400">Chargement P2M...</div>
+          ) : loadError ? (
+            <div className="my-8 rounded-2xl border border-red-500/40 bg-red-950/30 p-6 text-center space-y-3">
+              <div className="text-sm font-semibold text-red-300">
+                Impossible de synchroniser l&apos;espace P2M ({loadError})
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setLoading(true);
+                  void loadWorkspace();
+                }}
+                className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white transition"
+              >
+                Réessayer la synchronisation
+              </button>
+            </div>
           ) : tab === 'dashboard' ? (
             <div className="space-y-6">
               <h1 className="text-2xl font-bold text-white">Tableau de bord P2M Showroom</h1>

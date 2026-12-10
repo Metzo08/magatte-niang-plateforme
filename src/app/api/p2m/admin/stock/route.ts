@@ -3,6 +3,7 @@ import { z } from 'zod';
 import prisma from '@/lib/db';
 import { getAuthenticatedEntityManager, getRequestIp } from '@/lib/entityAuth';
 import { ensureP2mSeeded, recordP2mAudit } from '@/lib/p2mBootstrap';
+import { findP2mProductsLight, sanitizeProductImages } from '@/lib/p2mLightProducts';
 import {
   computeP2mAvailability,
   defaultAlertThreshold,
@@ -136,7 +137,7 @@ export async function POST(req: Request) {
         getRequestIp(req)
       );
 
-      const allProducts = await prisma.product.findMany({ orderBy: { createdAt: 'asc' } });
+      const allProducts = await findP2mProductsLight();
       const activeAlerts = allProducts
         .map((p) => ({ p, info: extractP2mStock(p) }))
         .filter((x) => x.info.isAlert)
@@ -150,7 +151,7 @@ export async function POST(req: Request) {
           unitLabel: x.info.unitLabel,
         }));
 
-      return NextResponse.json({ product: updated, products: allProducts, activeAlerts });
+      return NextResponse.json({ product: sanitizeProductImages(updated), products: allProducts, activeAlerts });
     }
 
     if (body?.action === 'syncInvoiceSale') {
@@ -159,7 +160,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Lignes facture invalides.' }, { status: 400 });
       }
       const { previousLines, nextLines, invoiceCode } = parsed.data;
-      const products = await prisma.product.findMany({ orderBy: { createdAt: 'asc' } });
+      const products = await findP2mProductsLight();
 
       // Delta positif = à restituer ; Delta négatif = à déduire du stock
       const deltaByProductId = new Map<string, number>();
@@ -252,7 +253,7 @@ export async function POST(req: Request) {
         }
       }
 
-      const updatedProducts = await prisma.product.findMany({ orderBy: { createdAt: 'asc' } });
+      const updatedProducts = await findP2mProductsLight();
       return NextResponse.json({ products: updatedProducts, triggeredAlerts });
     }
 

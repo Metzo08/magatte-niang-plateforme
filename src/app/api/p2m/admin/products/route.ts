@@ -3,6 +3,7 @@ import { z } from 'zod';
 import prisma from '@/lib/db';
 import { getAuthenticatedEntityManager, getRequestIp } from '@/lib/entityAuth';
 import { ensureP2mSeeded, recordP2mAudit } from '@/lib/p2mBootstrap';
+import { sanitizeProductImages } from '@/lib/p2mLightProducts';
 import {
   computeP2mAvailability,
   defaultAlertThreshold,
@@ -112,7 +113,7 @@ export async function POST(req: Request) {
         { ref: product.ref, name: product.name, stockQty, stockKind },
         getRequestIp(req)
       );
-      return NextResponse.json({ product }, { status: 201 });
+      return NextResponse.json({ product: sanitizeProductImages(product) }, { status: 201 });
     } catch {
       const product = createFallbackP2mProduct({
         ...d,
@@ -209,6 +210,10 @@ export async function PUT(req: Request) {
         alertThreshold: resolvedThreshold,
       };
 
+      const trimmedImageUrl = imageUrl !== undefined ? String(imageUrl).trim() : undefined;
+      const shouldUpdateImages =
+        trimmedImageUrl !== undefined && !trimmedImageUrl.startsWith('/api/products/');
+
       const product = await prisma.product.update({
         where: { id },
         data: {
@@ -223,7 +228,7 @@ export async function PUT(req: Request) {
           availability: nextAvailability,
           ...(leadTime !== undefined ? { leadTime: String(leadTime).trim() } : {}),
           ...(unit !== undefined ? { unit: String(unit).trim() } : {}),
-          ...(imageUrl !== undefined ? { images: imageUrl ? ([String(imageUrl).trim()] as any) : ([] as any) } : {}),
+          ...(shouldUpdateImages ? { images: trimmedImageUrl ? ([trimmedImageUrl] as any) : ([] as any) } : {}),
           specs: nextSpecs as any,
         },
       });
@@ -240,7 +245,7 @@ export async function PUT(req: Request) {
         },
         getRequestIp(req)
       );
-      return NextResponse.json({ product });
+      return NextResponse.json({ product: sanitizeProductImages(product) });
     } catch {
       const product = updateFallbackP2mProduct(body);
       return NextResponse.json({ product, dbOfflineMode: true });
