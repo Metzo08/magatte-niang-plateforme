@@ -27,6 +27,7 @@ export interface SbsTeamMember {
   entity: string;
   category: 'direction' | 'technique' | 'filiales';
   image: string | null;
+  imagePosition?: string;
   initials?: string;
   phone?: string;
   bio: string;
@@ -85,6 +86,7 @@ export const SBS_TEAM_MEMBERS: SbsTeamMember[] = [
     entity: 'SB-S GROUP',
     category: 'direction',
     image: '/media/sbs-equipe/magatte-niang-dg.jpg',
+    imagePosition: '50% 18%',
     initials: 'MN',
     bio: "Définit la vision stratégique, valide les engagements majeurs de contractant général et représente la société auprès des maîtres d'ouvrage.",
   },
@@ -97,6 +99,7 @@ export const SBS_TEAM_MEMBERS: SbsTeamMember[] = [
     entity: 'SB-S GROUP',
     category: 'direction',
     image: '/media/sbs-equipe/coumba-sy-dga.jpeg',
+    imagePosition: '50% 42%',
     bio: 'Supervise la coordination transversale des directions opérationnelles, la gouvernance interne et le suivi stratégique des marchés.',
   },
   {
@@ -108,6 +111,7 @@ export const SBS_TEAM_MEMBERS: SbsTeamMember[] = [
     entity: 'SB-S GROUP',
     category: 'direction',
     image: '/media/sbs-equipe/oumy-diop-daf.jpeg',
+    imagePosition: '50% 28%',
     phone: '+221 77 203 84 38',
     bio: "Pilote la gestion financière, la comptabilité SYSCOHADA, la trésorerie chantiers, la conformité fiscale et l'administration générale.",
   },
@@ -120,6 +124,7 @@ export const SBS_TEAM_MEMBERS: SbsTeamMember[] = [
     entity: 'SB-S GROUP',
     category: 'technique',
     image: '/media/sbs-equipe/mreme-diop-methodes-commercial.jpeg',
+    imagePosition: '50% 26%',
     bio: "Analyse les cahiers d'offres clients (Excel, Word, PDF, MS Project), coordonne le chiffrage DQE/BPU et assure la relation commerciale.",
   },
   {
@@ -131,6 +136,7 @@ export const SBS_TEAM_MEMBERS: SbsTeamMember[] = [
     entity: 'SB-S GROUP',
     category: 'technique',
     image: '/media/sbs-equipe/conducteur-travaux.jpeg',
+    imagePosition: '48% 34%',
     bio: "Dirige l'exécution sur le terrain, les cadences de bétonnage, la conformité aux plans d'exécution et le respect strict des délais.",
   },
   {
@@ -142,6 +148,7 @@ export const SBS_TEAM_MEMBERS: SbsTeamMember[] = [
     entity: 'SB-S GROUP',
     category: 'technique',
     image: '/media/sbs-equipe/responsable-qhse.jpeg',
+    imagePosition: '50% 24%',
     bio: "Garantit la politique Zéro Accident, l'application des protocoles de sécurité sur sites miniers et industriels et les audits qualité.",
   },
   {
@@ -153,6 +160,7 @@ export const SBS_TEAM_MEMBERS: SbsTeamMember[] = [
     entity: 'SB-S GROUP',
     category: 'technique',
     image: '/media/sbs-equipe/equipe-08.jpeg',
+    imagePosition: '50% 34%',
     bio: "Assure la présence permanente sur site, le contrôle qualité des ouvrages en cours et la coordination des équipes d'exécution.",
   },
   {
@@ -164,6 +172,7 @@ export const SBS_TEAM_MEMBERS: SbsTeamMember[] = [
     entity: 'SB-S INDUSTRIES',
     category: 'filiales',
     image: '/media/sbs-equipe/salimata-sow-sbs-industrie.jpeg',
+    imagePosition: '50% 40%',
     phone: '+221 77 566 48 06',
     bio: 'Pilote la centrale à béton TeknoMac 60 m³/h et les lignes industrielles de production de briques, hourdis, bordures et pavés.',
   },
@@ -176,6 +185,7 @@ export const SBS_TEAM_MEMBERS: SbsTeamMember[] = [
     entity: 'SB-S LOGISTIK',
     category: 'filiales',
     image: '/media/sbs-equipe/rokhaya-kane-sbs-logistik.jpeg',
+    imagePosition: '52% 28%',
     phone: '+221 77 858 61 05',
     bio: 'Gère la mobilisation des grues 50T, camions pompes 36m, toupies, bennes, matériels de chantier et équipements EPI.',
   },
@@ -431,10 +441,10 @@ export default function SbsLocauxAndTeamShowcase({
             {filteredMembers.map((member) => (
               <article
                 key={member.id}
-                className="bg-white dark:bg-brand-800/70 rounded-2xl border border-neutral-200 dark:border-brand-700 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between"
+                className="group bg-white dark:bg-brand-800/70 rounded-2xl border border-neutral-200 dark:border-brand-700 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between"
               >
                 <div>
-                  <div className="h-64 bg-neutral-100 dark:bg-brand-900 relative overflow-hidden">
+                  <div className="aspect-[4/4.3] w-full bg-neutral-100 dark:bg-brand-900 relative overflow-hidden">
                     {member.image ? (
                       /* eslint-disable-next-line @next/next/no-img-element */
                       <img
@@ -443,7 +453,8 @@ export default function SbsLocauxAndTeamShowcase({
                         loading="lazy"
                         decoding="async"
                         onClick={() => openTeamLightbox(member)}
-                        className={`w-full h-full object-cover object-top hover:scale-105 transition duration-500 ${
+                        style={{ objectPosition: member.imagePosition || '50% 25%' }}
+                        className={`w-full h-full object-cover group-hover:scale-105 transition duration-500 ${
                           onOpenLightbox ? 'cursor-pointer' : ''
                         }`}
                       />
@@ -457,11 +468,12 @@ export default function SbsLocauxAndTeamShowcase({
                         </span>
                       </div>
                     )}
-                    <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                      <span className="px-2.5 py-1 rounded-lg bg-brand-900/90 text-white text-[11px] font-mono font-bold shadow-sm">
+                    <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-brand-950/75 via-brand-950/25 to-transparent pointer-events-none" />
+                    <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
+                      <span className="px-2.5 py-1 rounded-lg bg-brand-900/90 backdrop-blur-sm text-white text-[11px] font-mono font-bold shadow-sm">
                         {member.acronym}
                       </span>
-                      <span className="px-2.5 py-1 rounded-lg bg-white/95 dark:bg-brand-950/90 text-brand-900 dark:text-accent-400 text-[11px] font-semibold shadow-sm">
+                      <span className="px-2.5 py-1 rounded-lg bg-white/95 dark:bg-brand-950/90 backdrop-blur-sm text-brand-900 dark:text-accent-400 text-[11px] font-semibold shadow-sm">
                         {member.entity}
                       </span>
                     </div>
