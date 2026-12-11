@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
         // Retourner strictement ce qui est en base (même vide si l'admin a tout supprimé)
         return NextResponse.json(dbProducts, {
           headers: {
-            'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=300',
+            'Cache-Control': 'no-store, max-age=0, must-revalidate',
           },
         });
       } catch (err) {
