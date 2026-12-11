@@ -28,7 +28,7 @@ export interface PressArticleItem {
   updatedAt?: string;
 }
 
-const DATA_FILE = path.join(process.cwd(), 'data', 'press-articles.json');
+const DATA_FILE = path.resolve(process.env.PRESS_ARTICLES_FILE || path.join(process.cwd(), 'data', 'press-articles.json'));
 let memoryStore: PressArticleItem[] | null = null;
 
 function initialSeed(): PressArticleItem[] {
@@ -67,8 +67,9 @@ async function persistArticles(items: PressArticleItem[]): Promise<void> {
   try {
     await mkdir(path.dirname(DATA_FILE), { recursive: true });
     await writeFile(DATA_FILE, JSON.stringify(items, null, 2), 'utf8');
-  } catch {
-    // serverless read-only fallback: keep in memoryStore
+  } catch (error) {
+    console.error('Unable to persist press articles:', error);
+    throw error;
   }
 }
 
