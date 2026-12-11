@@ -148,7 +148,7 @@ export const SBS_TEAM_MEMBERS: SbsTeamMember[] = [
     entity: 'SB-S GROUP',
     category: 'technique',
     image: '/media/sbs-equipe/responsable-qhse.jpeg',
-    imagePosition: '50% 24%',
+    imagePosition: '50% 10%',
     bio: "Garantit la politique Zéro Accident, l'application des protocoles de sécurité sur sites miniers et industriels et les audits qualité.",
   },
   {
