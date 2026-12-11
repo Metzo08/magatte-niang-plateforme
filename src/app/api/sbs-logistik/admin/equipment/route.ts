@@ -18,7 +18,7 @@ const createEquipSchema = z.object({
   description: z.string().trim().max(3000).default(''),
   specs: z.string().trim().max(2000).default(''),
   usage: z.string().trim().max(1000).default(''),
-  imageUrl: z.string().trim().default('/images/logistik/engin-default.jpg'),
+  imageUrl: z.string().trim().default('/images/sbs-logistik.png'),
   dailyRateFCFA: z.number().min(0).default(0),
   isPriceVisible: z.boolean().default(true),
   availability: z

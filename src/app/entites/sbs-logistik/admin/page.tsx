@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { EntityAdminLogin } from '@/components/entity-admin/EntityAdminLogin';
 import { LogistikAdminWorkspace } from '@/components/logistik/admin/LogistikAdminWorkspace';
 
@@ -24,6 +24,10 @@ export default function SbsLogistikAdminPage() {
     checkSession();
   }, []);
 
+  const handleLogout = useCallback(() => {
+    setAuthenticated(false);
+  }, []);
+
   if (!checked) {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-400 flex items-center justify-center text-sm">
@@ -41,5 +45,5 @@ export default function SbsLogistikAdminPage() {
     );
   }
 
-  return <LogistikAdminWorkspace onLogout={() => setAuthenticated(false)} />;
+  return <LogistikAdminWorkspace onLogout={handleLogout} />;
 }

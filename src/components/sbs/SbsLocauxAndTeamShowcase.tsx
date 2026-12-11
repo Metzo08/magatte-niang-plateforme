@@ -35,7 +35,7 @@ export interface SbsTeamMember {
 export const SBS_OFFICE_SLIDES: SbsLocalSlide[] = [
   {
     id: 'hall-daf',
-    image: '/images/sbs-locaux/local-06.jpeg',
+    image: '/media/sbs-locaux/local-06.jpeg',
     badge: 'Siège Social · Mbao',
     title: 'Hall institutionnel & Service Administratif et Financier (DAF)',
     description:
@@ -43,7 +43,7 @@ export const SBS_OFFICE_SLIDES: SbsLocalSlide[] = [
   },
   {
     id: 'direction-operations',
-    image: '/images/sbs-locaux/local-05.jpeg',
+    image: '/media/sbs-locaux/local-05.jpeg',
     badge: 'Coordination & Études',
     title: 'Direction des opérations & cellule de pilotage technique',
     description:
@@ -51,7 +51,7 @@ export const SBS_OFFICE_SLIDES: SbsLocalSlide[] = [
   },
   {
     id: 'accueil-coordination',
-    image: '/images/sbs-locaux/local-01.jpeg',
+    image: '/media/sbs-locaux/local-01.jpeg',
     badge: 'Pôle Administratif',
     title: 'Espace accueil, réception des dossiers & secrétariat technique',
     description:
@@ -59,7 +59,7 @@ export const SBS_OFFICE_SLIDES: SbsLocalSlide[] = [
   },
   {
     id: 'open-space-administratif',
-    image: '/images/sbs-locaux/local-04.jpeg',
+    image: '/media/sbs-locaux/local-04.jpeg',
     badge: 'Gestion Documentaire',
     title: 'Circuit de validation & transmission des pièces techniques',
     description:
@@ -67,7 +67,7 @@ export const SBS_OFFICE_SLIDES: SbsLocalSlide[] = [
   },
   {
     id: 'bureau-methodes',
-    image: '/images/sbs-locaux/local-03.jpeg',
+    image: '/media/sbs-locaux/local-03.jpeg',
     badge: 'Bureau des Méthodes',
     title: 'Cellule chiffrage Excel, Word, PDF & planification MS Project',
     description:
@@ -84,7 +84,7 @@ export const SBS_TEAM_MEMBERS: SbsTeamMember[] = [
     department: 'Direction Générale',
     entity: 'SB-S GROUP',
     category: 'direction',
-    image: '/images/sbs-equipe/magatte-niang-dg.jpg',
+    image: '/media/sbs-equipe/magatte-niang-dg.jpg',
     initials: 'MN',
     bio: "Définit la vision stratégique, valide les engagements majeurs de contractant général et représente la société auprès des maîtres d'ouvrage.",
   },
@@ -96,7 +96,7 @@ export const SBS_TEAM_MEMBERS: SbsTeamMember[] = [
     department: 'Direction Générale Adjointe',
     entity: 'SB-S GROUP',
     category: 'direction',
-    image: '/images/sbs-equipe/coumba-sy-dga.jpeg',
+    image: '/media/sbs-equipe/coumba-sy-dga.jpeg',
     bio: 'Supervise la coordination transversale des directions opérationnelles, la gouvernance interne et le suivi stratégique des marchés.',
   },
   {
@@ -107,7 +107,7 @@ export const SBS_TEAM_MEMBERS: SbsTeamMember[] = [
     department: 'Direction Administrative & Financière',
     entity: 'SB-S GROUP',
     category: 'direction',
-    image: '/images/sbs-equipe/oumy-diop-daf.jpeg',
+    image: '/media/sbs-equipe/oumy-diop-daf.jpeg',
     phone: '+221 77 203 84 38',
     bio: "Pilote la gestion financière, la comptabilité SYSCOHADA, la trésorerie chantiers, la conformité fiscale et l'administration générale.",
   },
@@ -119,7 +119,7 @@ export const SBS_TEAM_MEMBERS: SbsTeamMember[] = [
     department: 'Études, Chiffrage & Commercial',
     entity: 'SB-S GROUP',
     category: 'technique',
-    image: '/images/sbs-equipe/mreme-diop-methodes-commercial.jpeg',
+    image: '/media/sbs-equipe/mreme-diop-methodes-commercial.jpeg',
     bio: "Analyse les cahiers d'offres clients (Excel, Word, PDF, MS Project), coordonne le chiffrage DQE/BPU et assure la relation commerciale.",
   },
   {
@@ -130,7 +130,7 @@ export const SBS_TEAM_MEMBERS: SbsTeamMember[] = [
     department: 'Direction Technique & Exécution',
     entity: 'SB-S GROUP',
     category: 'technique',
-    image: '/images/sbs-equipe/conducteur-travaux.jpeg',
+    image: '/media/sbs-equipe/conducteur-travaux.jpeg',
     bio: "Dirige l'exécution sur le terrain, les cadences de bétonnage, la conformité aux plans d'exécution et le respect strict des délais.",
   },
   {
@@ -141,7 +141,7 @@ export const SBS_TEAM_MEMBERS: SbsTeamMember[] = [
     department: 'Prévention & Contrôle Qualité',
     entity: 'SB-S GROUP',
     category: 'technique',
-    image: '/images/sbs-equipe/responsable-qhse.jpeg',
+    image: '/media/sbs-equipe/responsable-qhse.jpeg',
     bio: "Garantit la politique Zéro Accident, l'application des protocoles de sécurité sur sites miniers et industriels et les audits qualité.",
   },
   {
@@ -152,7 +152,7 @@ export const SBS_TEAM_MEMBERS: SbsTeamMember[] = [
     department: 'Opérations Terrain',
     entity: 'SB-S GROUP',
     category: 'technique',
-    image: '/images/sbs-equipe/equipe-08.jpeg',
+    image: '/media/sbs-equipe/equipe-08.jpeg',
     bio: "Assure la présence permanente sur site, le contrôle qualité des ouvrages en cours et la coordination des équipes d'exécution.",
   },
   {
@@ -163,7 +163,7 @@ export const SBS_TEAM_MEMBERS: SbsTeamMember[] = [
     department: 'Production BPE, Briques & Pavés',
     entity: 'SB-S INDUSTRIES',
     category: 'filiales',
-    image: '/images/sbs-equipe/salimata-sow-sbs-industrie.jpeg',
+    image: '/media/sbs-equipe/salimata-sow-sbs-industrie.jpeg',
     phone: '+221 77 566 48 06',
     bio: 'Pilote la centrale à béton TeknoMac 60 m³/h et les lignes industrielles de production de briques, hourdis, bordures et pavés.',
   },
@@ -175,7 +175,7 @@ export const SBS_TEAM_MEMBERS: SbsTeamMember[] = [
     department: 'Flotte Lourde, Engins & Matériaux',
     entity: 'SB-S LOGISTIK',
     category: 'filiales',
-    image: '/images/sbs-equipe/rokhaya-kane-sbs-logistik.jpeg',
+    image: '/media/sbs-equipe/rokhaya-kane-sbs-logistik.jpeg',
     phone: '+221 77 858 61 05',
     bio: 'Gère la mobilisation des grues 50T, camions pompes 36m, toupies, bennes, matériels de chantier et équipements EPI.',
   },
@@ -307,6 +307,8 @@ export default function SbsLocauxAndTeamShowcase({
                   <img
                     src={slide.image}
                     alt={slide.title}
+                    loading="lazy"
+                    decoding="async"
                     onClick={() => openLocauxLightbox(idx)}
                     className={`w-full h-full object-cover ${onOpenLightbox ? 'cursor-zoom-in' : ''}`}
                   />
@@ -367,6 +369,8 @@ export default function SbsLocauxAndTeamShowcase({
                   <img
                     src={slide.image}
                     alt={slide.badge}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                   />
                 </div>
@@ -436,6 +440,8 @@ export default function SbsLocauxAndTeamShowcase({
                       <img
                         src={member.image}
                         alt={`${member.name} — ${member.role}`}
+                        loading="lazy"
+                        decoding="async"
                         onClick={() => openTeamLightbox(member)}
                         className={`w-full h-full object-cover object-top hover:scale-105 transition duration-500 ${
                           onOpenLightbox ? 'cursor-pointer' : ''

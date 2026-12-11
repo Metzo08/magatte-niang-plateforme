@@ -137,7 +137,7 @@ export function LogistikFleetSavTab({
     dailyRateFCFA: 120000,
     isPriceVisible: true,
     availability: 'Disponible',
-    imageUrl: '/images/sbs-logistik/slides/page-01.jpg',
+    imageUrl: '/images/sbs-logistik-slides/logistik-slide-01.jpg',
   });
 
   const categories = useMemo(
@@ -716,7 +716,7 @@ export function LogistikFleetSavTab({
               dailyRateFCFA: 120000,
               isPriceVisible: true,
               availability: 'Disponible',
-              imageUrl: '/images/sbs-logistik/slides/page-01.jpg',
+              imageUrl: '/images/sbs-logistik-slides/logistik-slide-01.jpg',
             });
             setShowEquipForm((v) => !v);
           }}

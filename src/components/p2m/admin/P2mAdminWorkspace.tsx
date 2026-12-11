@@ -259,11 +259,11 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
         throw new Error(data?.error || `Erreur serveur HTTP ${res.status}`);
       }
       if (data.manager?.displayName) setManagerName(data.manager.displayName);
-      setProducts(data.products || []);
-      setNeeds(data.needs || []);
-      setClients(data.clients || []);
-      setDocs(data.ordersInvoices || []);
-      setAuditLogs(data.auditLogs || []);
+      setProducts(Array.isArray(data.products) ? data.products : []);
+      setNeeds(Array.isArray(data.needs) ? data.needs : []);
+      setClients(Array.isArray(data.clients) ? data.clients : []);
+      setDocs(Array.isArray(data.ordersInvoices) ? data.ordersInvoices : []);
+      setAuditLogs(Array.isArray(data.auditLogs) ? data.auditLogs : []);
     } catch (err: any) {
       const msg = err?.message || 'Erreur synchronisation P2M.';
       setLoadError(msg);
@@ -394,14 +394,18 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
   const totalCA = docs.reduce((s, d) => s + (d.totalTTC || 0), 0);
   const totalPaid = docs.reduce((s, d) => s + (d.amountPaidFCFA || 0), 0);
 
-  const p2mCatalogItems: CatalogSeedItem[] = products.map((p) => ({
-    externalId: p.id,
-    ref: p.ref,
-    name: p.name,
-    category: p.category,
-    unit: p.unit || 'm²',
-    sellingPriceFCFA: Number(p.indicativePriceFCFA) || 0,
-  }));
+  const p2mCatalogItems: CatalogSeedItem[] = useMemo(
+    () =>
+      products.map((p) => ({
+        externalId: p.id,
+        ref: p.ref,
+        name: p.name,
+        category: p.category,
+        unit: p.unit || 'm²',
+        sellingPriceFCFA: Number(p.indicativePriceFCFA) || 0,
+      })),
+    [products]
+  );
 
   const syncP2mCatalogPrice = async (externalId: string, newSellingPrice: number) => {
     const prod = products.find((p) => p.id === externalId);

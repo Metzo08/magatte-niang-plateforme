@@ -30,6 +30,10 @@ export function EntityAdminGate({ entityId, label }: EntityAdminGateProps) {
     checkSession();
   }, [checkSession]);
 
+  const handleLogout = useCallback(() => {
+    setAuthenticated(false);
+  }, []);
+
   if (!checked) {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-400 flex items-center justify-center text-sm">
@@ -45,7 +49,7 @@ export function EntityAdminGate({ entityId, label }: EntityAdminGateProps) {
   return (
     <SpecializedEntityAdminWorkspace
       entityId={entityId}
-      onLogout={() => setAuthenticated(false)}
+      onLogout={handleLogout}
     />
   );
 }

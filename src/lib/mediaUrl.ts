@@ -9,7 +9,13 @@ export function getMediaUrl(path: string): string {
   if (/^https?:\/\//i.test(path)) return path;
 
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  if (normalizedPath.startsWith('/media/')) return normalizedPath;
+  if (
+    normalizedPath.startsWith('/media/') ||
+    normalizedPath.startsWith('/api/') ||
+    normalizedPath.startsWith('/p2m-blocks/')
+  ) {
+    return normalizedPath;
+  }
 
   const baseUrl = (process.env.NEXT_PUBLIC_MEDIA_BASE_URL || '').replace(/\/+$/, '');
   if (!baseUrl) return normalizedPath;

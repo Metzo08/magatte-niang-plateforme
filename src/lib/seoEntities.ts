@@ -88,7 +88,7 @@ export const ENTITY_SEO_PROFILES: Record<string, EntitySeoProfile> = {
       'sondage géotechnique Sénégal',
       'PV béton 24h Dakar',
     ],
-    ogImage: '/images/sbs-labo.jpg',
+    ogImage: '/images/sbs-labo.png',
     serviceType: 'Études géotechniques de sol (C2) et essais matériaux/béton (A3) agréés LNR-BTP',
   },
   'serma-btp': {

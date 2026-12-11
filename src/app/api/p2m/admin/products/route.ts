@@ -96,7 +96,7 @@ export async function POST(req: Request) {
           isPriceVisible: d.isPriceVisible,
           availability: computedAvailability,
           leadTime: d.leadTime,
-          images: d.imageUrl ? ([d.imageUrl] as any) : (['/images/products/default.jpg'] as any),
+          images: d.imageUrl ? ([d.imageUrl] as any) : (['/p2m-blocks/bloc-carrelage.jpg'] as any),
           specs: {
             Marque: d.brand,
             Dimensions: d.dimensions,

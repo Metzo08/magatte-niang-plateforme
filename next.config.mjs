@@ -13,8 +13,21 @@ const nextConfig = {
     ],
   },
   redirects: async () => {
-    if (!mediaBaseUrl) return [];
+    const localMediaRedirects = [
+      {
+        source: '/images/sbs-locaux/:path*',
+        destination: '/media/sbs-locaux/:path*',
+        permanent: false,
+      },
+      {
+        source: '/images/sbs-equipe/:path*',
+        destination: '/media/sbs-equipe/:path*',
+        permanent: false,
+      },
+    ];
+    if (!mediaBaseUrl) return localMediaRedirects;
     return [
+      ...localMediaRedirects,
       {
         source: '/images/:path*',
         destination: `${mediaBaseUrl}/images/:path*`,

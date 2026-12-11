@@ -107,7 +107,7 @@ export function createFallbackP2mProduct(d: any): any {
     isPriceVisible: d.isPriceVisible ?? true,
     availability: d.availability || 'En stock',
     leadTime: d.leadTime || 'Sous 48h',
-    images: d.imageUrl ? [d.imageUrl] : ['/images/products/default.jpg'],
+    images: d.imageUrl ? [d.imageUrl] : ['/p2m-blocks/bloc-carrelage.jpg'],
     specs: {
       Marque: d.brand,
       Dimensions: d.dimensions || 'Standard',
@@ -181,7 +181,7 @@ export function createFallbackLogistikEquipment(d: any, actor: string): any {
     description: d.description || '',
     specs: d.specs || '',
     usage: d.usage || '',
-    imageUrl: d.imageUrl || '/images/logistik/engin-default.jpg',
+    imageUrl: d.imageUrl || '/images/sbs-logistik.png',
     dailyRateFCFA: Number(d.dailyRateFCFA) || 0,
     isPriceVisible: d.isPriceVisible ?? true,
     availability: d.availability || 'Disponible',
