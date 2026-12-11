@@ -24,6 +24,10 @@ export default function P2mAdminPage() {
     checkSession();
   }, []);
 
+  const handleLogout = useCallback(() => {
+    setAuthenticated(false);
+  }, []);
+
   if (!checked) {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-400 flex items-center justify-center text-sm">
@@ -31,10 +35,6 @@ export default function P2mAdminPage() {
       </div>
     );
   }
-
-  const handleLogout = useCallback(() => {
-    setAuthenticated(false);
-  }, []);
 
   if (!authenticated) {
     return <EntityAdminLogin entityId="p2m" onSuccess={() => setAuthenticated(true)} />;
