@@ -16,7 +16,7 @@ import {
 } from '@/lib/fallbackCatalogStore';
 
 const createProductSchema = z.object({
-  ref: z.string().trim().min(2).max(50),
+  ref: z.string().trim().max(50).optional().default(""),
   name: z.string().trim().min(2).max(180),
   category: z.string().trim().min(2).max(100),
   subCategory: z.string().trim().max(100).default('Standard'),
@@ -39,6 +39,18 @@ const createProductSchema = z.object({
   alertThreshold: z.number().min(0).optional(),
 });
 
+
+async function ensureUniqueP2mRef(preferred?: string): Promise<string> {
+  const normalized = String(preferred || "").trim().toUpperCase();
+  const generated = `P2M-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Date.now().toString().slice(-6)}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+  if (!normalized) return generated;
+  try {
+    const existing = await prisma.product.findUnique({ where: { ref: normalized } });
+    return existing ? generated : normalized;
+  } catch {
+    return normalized;
+  }
+}
 export async function POST(req: Request) {
   const manager = await getAuthenticatedEntityManager('p2m');
   if (!manager) {
@@ -57,6 +69,7 @@ export async function POST(req: Request) {
     }
 
     const d = parsed.data;
+    const managedRef = await ensureUniqueP2mRef(d.ref);
     const stockKind = inferP2mStockKind({
       stockKind: d.stockKind,
       category: d.category,
@@ -79,7 +92,7 @@ export async function POST(req: Request) {
       const product = await prisma.product.create({
         data: {
           id: `p2m-prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          ref: d.ref.toUpperCase(),
+          ref: managedRef,
           name: d.name,
           category: d.category,
           subCategory: d.subCategory,
@@ -117,6 +130,7 @@ export async function POST(req: Request) {
     } catch {
       const product = createFallbackP2mProduct({
         ...d,
+        ref: managedRef,
         availability: computedAvailability,
         stockKind,
         stockQty,
