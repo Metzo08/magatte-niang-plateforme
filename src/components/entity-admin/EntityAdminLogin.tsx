@@ -4,6 +4,11 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { Lock, ArrowLeft, ShieldCheck, Eye, EyeOff, Truck, Layers, FlaskConical, Compass, Building2, Globe } from 'lucide-react';
 import type { ManagedEntityId } from '@/lib/entityAuth';
+import {
+  TwoFactorChallengePanel,
+  TwoFactorRecoveryModal,
+  type TwoFactorChallengeState,
+} from '@/components/common/TwoFactorChallengePanel';
 
 interface EntityAdminLoginProps {
   entityId: ManagedEntityId;
@@ -93,6 +98,9 @@ export function EntityAdminLogin({ entityId, onSuccess }: EntityAdminLoginProps)
   const [username, setUsername] = useState(cfg.defaultUserPlaceholder);
   const [password, setPassword] = useState('');
   const [showPwd, setShowPwd] = useState(false);
+  const [totpCode, setTotpCode] = useState('');
+  const [challenge, setChallenge] = useState<TwoFactorChallengeState | null>(null);
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -104,11 +112,27 @@ export function EntityAdminLogin({ entityId, onSuccess }: EntityAdminLoginProps)
       const res = await fetch(cfg.loginEndpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: username.trim(), password }),
+        body: JSON.stringify({
+          username: username.trim(),
+          password,
+          ...(challenge ? { totpCode: totpCode.trim() } : {}),
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || 'Échec de connexion.');
+        return;
+      }
+      if (data.requires2fa) {
+        setChallenge({
+          setupRequired: Boolean(data.setupRequired),
+          manualSecret: data.manualSecret,
+          otpauthUrl: data.otpauthUrl,
+        });
+        return;
+      }
+      if (Array.isArray(data.recoveryCodes) && data.recoveryCodes.length > 0) {
+        setRecoveryCodes(data.recoveryCodes);
         return;
       }
       onSuccess();
@@ -148,63 +172,90 @@ export function EntityAdminLogin({ entityId, onSuccess }: EntityAdminLoginProps)
             <p className="text-xs text-slate-400 leading-relaxed">{cfg.subtitle}</p>
           </div>
 
-          {error && (
-            <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs text-rose-300">
-              {error}
-            </div>
+          {recoveryCodes ? (
+            <TwoFactorRecoveryModal
+              codes={recoveryCodes}
+              onContinue={() => {
+                setRecoveryCodes(null);
+                onSuccess();
+              }}
+            />
+          ) : challenge ? (
+            <TwoFactorChallengePanel
+              challenge={challenge}
+              code={totpCode}
+              onCodeChange={setTotpCode}
+              onSubmit={handleSubmit}
+              onBack={() => {
+                setChallenge(null);
+                setTotpCode('');
+                setError('');
+              }}
+              loading={loading}
+              error={error}
+              dark
+            />
+          ) : (
+            <>
+              {error && (
+                <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs text-rose-300">
+                  {error}
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
+                    Identifiant gestionnaire
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    autoComplete="username"
+                    className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 text-sm text-white font-mono focus:outline-none ${cfg.accentFocus}`}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
+                    Mot de passe sécurisé
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showPwd ? 'text' : 'password'}
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoComplete="current-password"
+                      placeholder="••••••••••••"
+                      className={`w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 text-sm text-white font-mono focus:outline-none ${cfg.accentFocus}`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPwd((v) => !v)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                    >
+                      {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className={`w-full py-3 rounded-xl bg-gradient-to-r ${cfg.accentBg} text-white font-bold text-sm shadow-lg hover:opacity-95 disabled:opacity-60 transition-opacity flex items-center justify-center gap-2`}
+                >
+                  <Lock className="w-4 h-4" />
+                  <span>{loading ? 'Vérification...' : 'Continuer vers le 2FA'}</span>
+                </button>
+              </form>
+            </>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
-                Identifiant gestionnaire
-              </label>
-              <input
-                type="text"
-                required
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                autoComplete="username"
-                className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 text-sm text-white font-mono focus:outline-none ${cfg.accentFocus}`}
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
-                Mot de passe sécurisé
-              </label>
-              <div className="relative">
-                <input
-                  type={showPwd ? 'text' : 'password'}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="current-password"
-                  placeholder="••••••••••••"
-                  className={`w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 text-sm text-white font-mono focus:outline-none ${cfg.accentFocus}`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPwd((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
-                >
-                  {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className={`w-full py-3 rounded-xl bg-gradient-to-r ${cfg.accentBg} text-white font-bold text-sm shadow-lg hover:opacity-95 disabled:opacity-60 transition-opacity flex items-center justify-center gap-2`}
-            >
-              <Lock className="w-4 h-4" />
-              <span>{loading ? 'Vérification...' : 'Ouvrir l’espace dédié'}</span>
-            </button>
-          </form>
-
           <p className="text-[11px] text-slate-500 text-center">
-            Session HttpOnly signée HMAC-SHA256 · Strictement isolée des autres entités du groupe.
+            Session HttpOnly signée HMAC-SHA256 + 2FA TOTP · Strictement isolée des autres entités du groupe.
           </p>
         </div>
       </div>

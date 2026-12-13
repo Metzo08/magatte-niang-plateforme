@@ -15,10 +15,12 @@ import {
   verifySbsPassword,
 } from '@/lib/sbsAuth';
 import { ensureSbsSeeded, recordSbsAudit } from '@/lib/sbsDbBootstrap';
+import { evaluateTwoFactorChallenge } from '@/lib/totp2fa';
 
 const loginSchema = z.object({
   username: z.string().trim().min(1).max(80).optional(),
   password: z.string().min(1).max(200),
+  totpCode: z.string().trim().max(24).optional(),
 });
 
 export async function GET() {
@@ -103,6 +105,25 @@ export async function POST(req: Request) {
       );
     }
 
+    const twoFa = await evaluateTwoFactorChallenge({
+      accountKey: `entity-sbs-industrie-${sessionUsername.toLowerCase()}`,
+      accountLabel: `SBS-Industrie-${sessionUsername}`,
+      issuer: 'Magatte NIANG Ecosystem',
+      totpCode: parsed.data.totpCode,
+    });
+    if (twoFa.status === 'challenge') {
+      return NextResponse.json({
+        requires2fa: true,
+        setupRequired: twoFa.setupRequired,
+        manualSecret: twoFa.manualSecret,
+        otpauthUrl: twoFa.otpauthUrl,
+      });
+    }
+    if (twoFa.status === 'invalid') {
+      recordFailedLogin(ip);
+      return NextResponse.json({ error: twoFa.error, requires2fa: true }, { status: 401 });
+    }
+
     clearFailedLogins(ip);
     const token = signSbsSession({
       sub: sessionSub,
@@ -114,6 +135,7 @@ export async function POST(req: Request) {
 
     const res = NextResponse.json({
       authenticated: true,
+      recoveryCodes: twoFa.recoveryCodes,
       manager: {
         username: sessionUsername,
         displayName: sessionDisplayName,

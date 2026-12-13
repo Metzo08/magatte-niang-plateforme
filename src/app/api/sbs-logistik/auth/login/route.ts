@@ -13,12 +13,14 @@ import {
   verifyEntityPassword,
 } from '@/lib/entityAuth';
 import { ensureLogistikSeeded, recordLogistikAudit } from '@/lib/logistikBootstrap';
+import { evaluateTwoFactorChallenge } from '@/lib/totp2fa';
 
 const cfg = ENTITY_AUTH_MAP['sbs-logistik'];
 
 const loginSchema = z.object({
   username: z.string().trim().min(1).max(80).optional(),
   password: z.string().min(1).max(200),
+  totpCode: z.string().trim().max(24).optional(),
 });
 
 export async function GET() {
@@ -113,6 +115,25 @@ export async function POST(req: Request) {
       );
     }
 
+    const twoFa = await evaluateTwoFactorChallenge({
+      accountKey: `entity-sbs-logistik-${sessionUsername.toLowerCase()}`,
+      accountLabel: `SBS-Logistik-${sessionUsername}`,
+      issuer: 'Magatte NIANG Ecosystem',
+      totpCode: parsed.data.totpCode,
+    });
+    if (twoFa.status === 'challenge') {
+      return NextResponse.json({
+        requires2fa: true,
+        setupRequired: twoFa.setupRequired,
+        manualSecret: twoFa.manualSecret,
+        otpauthUrl: twoFa.otpauthUrl,
+      });
+    }
+    if (twoFa.status === 'invalid') {
+      recordEntityFailedLogin('sbs-logistik', ip);
+      return NextResponse.json({ error: twoFa.error, requires2fa: true }, { status: 401 });
+    }
+
     clearEntityFailedLogins('sbs-logistik', ip);
     const token = signEntitySession({
       sub: sessionSub,
@@ -124,6 +145,7 @@ export async function POST(req: Request) {
 
     const res = NextResponse.json({
       authenticated: true,
+      recoveryCodes: twoFa.recoveryCodes,
       manager: {
         username: sessionUsername,
         displayName: sessionDisplayName,

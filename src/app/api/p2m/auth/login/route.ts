@@ -13,12 +13,14 @@ import {
   verifyEntityPassword,
 } from '@/lib/entityAuth';
 import { ensureP2mSeeded, recordP2mAudit } from '@/lib/p2mBootstrap';
+import { evaluateTwoFactorChallenge } from '@/lib/totp2fa';
 
 const cfg = ENTITY_AUTH_MAP.p2m;
 
 const loginSchema = z.object({
   username: z.string().trim().min(1).max(80).optional(),
   password: z.string().min(1).max(200),
+  totpCode: z.string().trim().max(24).optional(),
 });
 
 export async function GET() {
@@ -103,6 +105,25 @@ export async function POST(req: Request) {
       );
     }
 
+    const twoFa = await evaluateTwoFactorChallenge({
+      accountKey: `entity-p2m-${sessionUsername.toLowerCase()}`,
+      accountLabel: `P2M-${sessionUsername}`,
+      issuer: 'Magatte NIANG Ecosystem',
+      totpCode: parsed.data.totpCode,
+    });
+    if (twoFa.status === 'challenge') {
+      return NextResponse.json({
+        requires2fa: true,
+        setupRequired: twoFa.setupRequired,
+        manualSecret: twoFa.manualSecret,
+        otpauthUrl: twoFa.otpauthUrl,
+      });
+    }
+    if (twoFa.status === 'invalid') {
+      recordEntityFailedLogin('p2m', ip);
+      return NextResponse.json({ error: twoFa.error, requires2fa: true }, { status: 401 });
+    }
+
     clearEntityFailedLogins('p2m', ip);
     const token = signEntitySession({
       sub: sessionSub,
@@ -114,6 +135,7 @@ export async function POST(req: Request) {
 
     const res = NextResponse.json({
       authenticated: true,
+      recoveryCodes: twoFa.recoveryCodes,
       manager: {
         username: sessionUsername,
         displayName: sessionDisplayName,

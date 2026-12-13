@@ -14,11 +14,13 @@ import {
   verifyEntityFallbackCredentials,
   verifySuperAdminCredentials,
 } from '@/lib/entityAuth';
+import { evaluateTwoFactorChallenge } from '@/lib/totp2fa';
 
 const ALLOWED: ManagedEntityId[] = ['sbs-labo', 'serma-btp', 'sbs-group', 'pgt'];
 const loginSchema = z.object({
   username: z.string().trim().min(1).max(80).optional(),
   password: z.string().min(1).max(200),
+  totpCode: z.string().trim().max(24).optional(),
 });
 
 function resolveEntity(raw: string): ManagedEntityId | null {
@@ -72,6 +74,25 @@ export async function POST(
       return NextResponse.json({ error: 'Identifiant ou mot de passe incorrect.' }, { status: 401 });
     }
 
+    const twoFa = await evaluateTwoFactorChallenge({
+      accountKey: isSuper ? 'magatte-super-admin' : `entity-${entityId}-${username.toLowerCase()}`,
+      accountLabel: isSuper ? 'Magatte-Super-Admin' : `${entityId.toUpperCase()}-${username}`,
+      issuer: 'Magatte NIANG Ecosystem',
+      totpCode: parsed.data.totpCode,
+    });
+    if (twoFa.status === 'challenge') {
+      return NextResponse.json({
+        requires2fa: true,
+        setupRequired: twoFa.setupRequired,
+        manualSecret: twoFa.manualSecret,
+        otpauthUrl: twoFa.otpauthUrl,
+      });
+    }
+    if (twoFa.status === 'invalid') {
+      recordEntityFailedLogin(entityId, ip);
+      return NextResponse.json({ error: twoFa.error, requires2fa: true }, { status: 401 });
+    }
+
     clearEntityFailedLogins(entityId, ip);
     const token = signEntitySession({
       sub: isSuper ? 'magatte-super-admin' : `${entityId}-manager`,
@@ -84,6 +105,7 @@ export async function POST(
     const res = NextResponse.json({
       authenticated: true,
       superAdmin: isSuper,
+      recoveryCodes: twoFa.recoveryCodes,
       manager: {
         username: isSuper ? 'magatte-niang' : username,
         displayName: isSuper ? 'Magatte NIANG (Super Admin)' : cfg.displayName,
