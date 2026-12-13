@@ -13,6 +13,11 @@ import {
 } from 'lucide-react';
 import TilesModule from '@/components/p2m/TilesModule';
 import { ENTITY_ADMIN_REGISTRY } from '@/data/entityAdminRegistry';
+import {
+  TwoFactorChallengePanel,
+  TwoFactorRecoveryModal,
+  type TwoFactorChallengeState,
+} from '@/components/common/TwoFactorChallengePanel';
 
 /** Onglets de l'espace professionnel */
 type Tab = 'dashboard' | 'quotes' | 'tiles' | 'appointments' | 'cart' | 'documents' | 'profile' | 'audit';
@@ -112,6 +117,10 @@ const todayPlus = (days: number) => {
 export default function EspaceProPage() {
   const [authed, setAuthed] = React.useState(false);
   const [passcode, setPasscode] = React.useState('');
+  const [loginLoading, setLoginLoading] = React.useState(false);
+  const [twoFaChallenge, setTwoFaChallenge] = React.useState<TwoFactorChallengeState | null>(null);
+  const [totpCode, setTotpCode] = React.useState('');
+  const [recoveryCodes, setRecoveryCodes] = React.useState<string[] | null>(null);
   const [errorMsg, setErrorMsg] = React.useState('');
   const [successMsg, setSuccessMsg] = React.useState('');
   const [activeTab, setActiveTab] = React.useState<Tab>('dashboard');
@@ -168,29 +177,98 @@ export default function EspaceProPage() {
 
   const cartTotal = cart.reduce((sum, item) => sum + item.product.indicativePriceFCFA * item.quantity, 0);
 
+  const submitAdminAuth = async (codeOverride?: string) => {
+    setErrorMsg('');
+    setLoginLoading(true);
+    try {
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          password: passcode.trim(),
+          ...(codeOverride ? { totpCode: codeOverride.trim() } : {}),
+        }),
+      });
+      const raw = await res.text();
+      let data: {
+        ok?: boolean;
+        requires2fa?: boolean;
+        setupRequired?: boolean;
+        manualSecret?: string;
+        otpauthUrl?: string;
+        recoveryCodes?: string[] | null;
+        error?: string;
+      } = {};
+      try {
+        data = raw ? JSON.parse(raw) : {};
+      } catch {
+        setErrorMsg(`Réponse serveur invalide (HTTP ${res.status}). Réessayez dans un instant.`);
+        return;
+      }
+
+      if (data.requires2fa && !res.ok) {
+        setErrorMsg(data.error || 'Code 2FA invalide ou expiré.');
+        return;
+      }
+      if (!res.ok) {
+        setErrorMsg(
+          data.error === 'unauthorized'
+            ? "Mot de passe administrateur incorrect. Utilisez le mot de passe Direction générale."
+            : data.error || "Mot de passe administrateur incorrect."
+        );
+        return;
+      }
+
+      if (data.requires2fa) {
+        setTwoFaChallenge({
+          setupRequired: Boolean(data.setupRequired),
+          manualSecret: data.manualSecret,
+          otpauthUrl: data.otpauthUrl,
+        });
+        return;
+      }
+
+      if (data.ok) {
+        sessionStorage.setItem('mn_admin_authenticated', 'true');
+        if (Array.isArray(data.recoveryCodes) && data.recoveryCodes.length > 0) {
+          setRecoveryCodes(data.recoveryCodes);
+          return;
+        }
+        setTwoFaChallenge(null);
+        setTotpCode('');
+        setAuthed(true);
+        refresh();
+      }
+    } catch {
+      setErrorMsg("Impossible de joindre le serveur d'authentification.");
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
   const handleAdminLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    const clean = passcode.trim().toLowerCase();
-    if (clean === '2026' || clean === 'admin' || clean === 'admin2026') {
-      setAuthed(true);
-      sessionStorage.setItem('mn_admin_authenticated', 'true');
-      setErrorMsg('');
-      refresh();
-    } else {
-      setErrorMsg("Code d'accès incorrect. Veuillez saisir le code d'administration autorisé.");
-    }
+    void submitAdminAuth();
+  };
+
+  const handleAdmin2faSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void submitAdminAuth(totpCode);
   };
 
   const handleAdminLogout = () => {
     setAuthed(false);
     sessionStorage.removeItem('mn_admin_authenticated');
     setPasscode('');
+    setTwoFaChallenge(null);
+    setTotpCode('');
+    setRecoveryCodes(null);
   };
 
-  // Rôle démonstration : gérant (prix achat/marge visibles dans le module Carreaux).
+  // Rôle gérant : prix achat/marge visibles dans le module Carreaux.
   const isGerantDemo = true;
 
-  // Écran de verrouillage / accès réservé
+  // Écran de verrouillage / accès réservé (Mot de passe + 2FA TOTP obligatoire)
   if (!authed) {
     return (
       <div className="min-h-screen bg-neutral-100 dark:bg-brand-950 flex flex-col justify-between">
@@ -199,35 +277,65 @@ export default function EspaceProPage() {
         <div className="max-w-editorial mx-auto px-4 sm:px-6 lg:px-8 py-16 flex-1 flex items-center justify-center">
           <div className="w-full max-w-md bg-white dark:bg-brand-900 border border-neutral-300 dark:border-brand-700 rounded-xl p-6 sm:p-8 shadow-elev-3 text-center space-y-6">
             <div className="w-16 h-16 bg-brand-800 text-accent-500 border border-brand-700 rounded-full flex items-center justify-center mx-auto shadow-sm">
-              <Lock className="w-8 h-8" />
+              {twoFaChallenge || recoveryCodes ? <ShieldCheck className="w-8 h-8 text-emerald-400" /> : <Lock className="w-8 h-8" />}
             </div>
             <div>
               <h1 className="text-2xl font-title font-bold text-neutral-900 dark:text-white">Espace professionnel</h1>
               <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-2">
-                Suivi client & devis : accès réservé aux clients et à l'administration du groupe.
+                Direction générale & administration du groupe : accès protégé par mot de passe et double authentification (2FA TOTP).
               </p>
             </div>
-            <form onSubmit={handleAdminLogin} className="space-y-4 text-left">
-              <div>
-                <label className={labelCls} htmlFor="passcode">Code d'accès</label>
-                <input
-                  id="passcode"
-                  type="password"
-                  value={passcode}
-                  onChange={e => setPasscode(e.target.value)}
-                  className={inputCls}
-                  placeholder="••••"
-                  autoFocus
+
+            {recoveryCodes ? (
+              <div className="text-left">
+                <TwoFactorRecoveryModal
+                  codes={recoveryCodes}
+                  onContinue={() => {
+                    setRecoveryCodes(null);
+                    setTwoFaChallenge(null);
+                    setTotpCode('');
+                    setAuthed(true);
+                    refresh();
+                  }}
                 />
               </div>
-              {errorMsg && <p className="text-xs text-red-600 dark:text-red-400">{errorMsg}</p>}
-              <button type="submit" className={`${btnPrimary} w-full justify-center !py-3`}>
-                Déverrouiller l'espace <ArrowRight className="w-4 h-4" />
-              </button>
-              <p className="text-[11px] text-neutral-500 dark:text-neutral-400 text-center">
-                Démonstration : 2026 · admin · admin2026
-              </p>
-            </form>
+            ) : twoFaChallenge ? (
+              <div className="text-left">
+                <TwoFactorChallengePanel
+                  challenge={twoFaChallenge}
+                  code={totpCode}
+                  onCodeChange={setTotpCode}
+                  onSubmit={handleAdmin2faSubmit}
+                  onBack={() => {
+                    setTwoFaChallenge(null);
+                    setTotpCode('');
+                    setErrorMsg('');
+                  }}
+                  loading={loginLoading}
+                  error={errorMsg}
+                />
+              </div>
+            ) : (
+              <form onSubmit={handleAdminLogin} className="space-y-4 text-left">
+                <div>
+                  <label className={labelCls} htmlFor="passcode">Mot de passe Direction générale</label>
+                  <input
+                    id="passcode"
+                    type="password"
+                    required
+                    value={passcode}
+                    onChange={e => setPasscode(e.target.value)}
+                    className={inputCls}
+                    placeholder="••••••••••••"
+                    autoFocus
+                  />
+                </div>
+                {errorMsg && <p className="text-xs text-red-600 dark:text-red-400">{errorMsg}</p>}
+                <button type="submit" disabled={loginLoading} className={`${btnPrimary} w-full justify-center !py-3 disabled:opacity-60`}>
+                  {loginLoading ? 'Vérification…' : 'Continuer vers la double authentification (2FA)'} <ArrowRight className="w-4 h-4" />
+                </button>
+              </form>
+            )}
           </div>
         </div>
 
