@@ -125,13 +125,13 @@ export default function AdminGate({ children }: { children: React.ReactNode }) {
               disabled={loading || !pwd}
               className="w-full rounded-l bg-brand-900 hover:bg-brand-800 disabled:opacity-50 text-white font-semibold py-2.5 transition-colors"
             >
-              {loading ? 'Vérification…' : 'Continuer vers le 2FA'}
+              {loading ? 'Vérification…' : 'Accéder à l’administration'}
             </button>
           </form>
         )}
 
         <p className="mt-6 text-xs text-center text-neutral-500 dark:text-neutral-400">
-          Accès strictement réservé · Double authentification (2FA) active · Consultations journalisées.
+          Accès strictement réservé · Session sécurisée · Consultations journalisées.
         </p>
       </div>
     </div>

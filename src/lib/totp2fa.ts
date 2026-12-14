@@ -152,6 +152,10 @@ export async function evaluateTwoFactorChallenge(params: {
   issuer?: string;
   totpCode?: string;
 }): Promise<TwoFactorResult> {
+  // Double authentification (2FA TOTP) désactivée par défaut sur demande client
+  if (process.env.REQUIRE_ADMIN_2FA !== 'true') {
+    return { status: 'verified', recoveryCodes: null };
+  }
   const { accountKey, accountLabel, issuer = 'Magatte NIANG Ecosystem', totpCode } = params;
   const row = await getOrCreateAccount2fa(accountKey);
   const code = String(totpCode || '').trim().toUpperCase();

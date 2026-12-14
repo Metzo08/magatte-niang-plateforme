@@ -282,7 +282,7 @@ export default function EspaceProPage() {
             <div>
               <h1 className="text-2xl font-title font-bold text-neutral-900 dark:text-white">Espace professionnel</h1>
               <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-2">
-                Direction générale & administration du groupe : accès protégé par mot de passe et double authentification (2FA TOTP).
+                Direction générale & administration du groupe : accès protégé par mot de passe sécurisé.
               </p>
             </div>
 
@@ -332,7 +332,7 @@ export default function EspaceProPage() {
                 </div>
                 {errorMsg && <p className="text-xs text-red-600 dark:text-red-400">{errorMsg}</p>}
                 <button type="submit" disabled={loginLoading} className={`${btnPrimary} w-full justify-center !py-3 disabled:opacity-60`}>
-                  {loginLoading ? 'Vérification…' : 'Continuer vers la double authentification (2FA)'} <ArrowRight className="w-4 h-4" />
+                  {loginLoading ? 'Vérification…' : 'Accéder à l’espace professionnel'} <ArrowRight className="w-4 h-4" />
                 </button>
               </form>
             )}
