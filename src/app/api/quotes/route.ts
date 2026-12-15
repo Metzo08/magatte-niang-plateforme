@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
+import { requireAnyAdminAuth } from '@/lib/adminGuard';
 
 // Fonction pour générer un numéro de devis
 async function generateQuoteNumber(): Promise<string> {
@@ -26,8 +27,10 @@ const safeParse = (val: any) => {
   return val ?? null;
 };
 
-// GET /api/quotes - Liste tous les devis
+// GET /api/quotes - Liste tous les devis (réservé aux administrateurs)
 export async function GET(request: Request) {
+  const denied = await requireAnyAdminAuth();
+  if (denied) return denied;
   try {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status');

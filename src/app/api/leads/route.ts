@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import prisma from '@/lib/db';
+import { requireAnyAdminAuth } from '@/lib/adminGuard';
 
 // Fonction pour calculer le score d'un lead
 function calculateLeadScore(lead: any): { score: number; breakdown: { signal: string; points: number }[] } {
@@ -56,8 +57,10 @@ const safeParse = (val: any) => {
   return val ?? null;
 };
 
-// GET /api/leads - Liste tous les leads
+// GET /api/leads - Liste tous les leads (réservé aux administrateurs)
 export async function GET(request: Request) {
+  const denied = await requireAnyAdminAuth();
+  if (denied) return denied;
   try {
     const { searchParams } = new URL(request.url);
     const stage = searchParams.get('stage');

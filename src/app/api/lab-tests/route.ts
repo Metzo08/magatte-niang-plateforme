@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
+import { requireAnyAdminAuth } from '@/lib/adminGuard';
 
 // GET /api/lab-tests - Liste tous les essais labo
 export async function GET(request: Request) {
@@ -25,8 +26,10 @@ export async function GET(request: Request) {
   }
 }
 
-// POST /api/lab-tests - Créer un essai labo
+// POST /api/lab-tests - Créer un essai labo (réservé aux administrateurs)
 export async function POST(request: Request) {
+  const denied = await requireAnyAdminAuth();
+  if (denied) return denied;
   try {
     const body = await request.json();
     

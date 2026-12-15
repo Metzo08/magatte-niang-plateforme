@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
+import { requireAnyAdminAuth } from '@/lib/adminGuard';
 
-// GET /api/appointments - Liste tous les rendez-vous
+// GET /api/appointments - Liste tous les rendez-vous (réservé aux administrateurs)
 export async function GET(request: Request) {
+  const denied = await requireAnyAdminAuth();
+  if (denied) return denied;
   try {
     const { searchParams } = new URL(request.url);
     const entityId = searchParams.get('entityId');

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { ENTITIES } from '@/data/initialData';
 import { apiHandler } from '@/lib/utils';
+import { requireAnyAdminAuth } from '@/lib/adminGuard';
 
 export async function GET() {
   try {
@@ -35,6 +36,8 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const denied = await requireAnyAdminAuth();
+  if (denied) return denied;
   return apiHandler(
     async () => {
       const body = await request.json();

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { ENTITIES } from '@/data/initialData';
 import { apiHandler } from '@/lib/utils';
+import { requireAnyAdminAuth } from '@/lib/adminGuard';
 
 export async function GET(
   request: NextRequest,
@@ -36,6 +37,8 @@ export async function PUT(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const denied = await requireAnyAdminAuth();
+  if (denied) return denied;
   const { id } = await context.params;
 
   return apiHandler(
@@ -55,6 +58,8 @@ export async function DELETE(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const denied = await requireAnyAdminAuth();
+  if (denied) return denied;
   const { id } = await context.params;
 
   return apiHandler(
