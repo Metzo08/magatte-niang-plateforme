@@ -638,7 +638,7 @@ export function computeSbsErp(
     }),
     ...formProducts.map((p) => {
       const bal = ledger.productStock[p.code] ?? { opening: p.stockOpening || 0, entries: 0 };
-      const entries = prodSumByCode[p.code] || 0;
+      const entries = (prodSumByCode[p.code] || 0) + (bal.entries || 0);
       const exits = ledger.salesByCode[p.code]?.qtySold ?? 0;
       const closing = (bal.opening || 0) + entries - exits;
       return {

@@ -62,13 +62,12 @@ interface WorkspacePayload {
 const NAV_TABS: { id: SbsAdminTabId; label: string; shortLabel: string; icon: React.ComponentType<any> }[] = [
   { id: 'dashboard', label: 'Tableau de bord', shortLabel: 'Dashboard', icon: LayoutDashboard },
   { id: 'devis-factures-charges', label: 'Devis, Factures & Charges', shortLabel: 'Devis / Factures', icon: FileCheck2 },
+  { id: 'stocks', label: 'Stocks (Briques, Hourdis, Pavés)', shortLabel: 'Stocks', icon: PackageCheck },
+  { id: 'prix-revient', label: 'Prix de Revient & Coûts', shortLabel: 'Coûts', icon: Calculator },
+  { id: 'ventes', label: 'Ventes & Locations', shortLabel: 'Ventes', icon: ShoppingBag },
   { id: 'workspace', label: 'Clients, Photos & Dossiers', shortLabel: 'Clients/Dossiers', icon: FileSpreadsheet },
   { id: 'catalog', label: 'Catalogue, Dimensions & Locations', shortLabel: 'Catalogue', icon: Boxes },
-  { id: 'journalier', label: 'Suivi Journalier (1–31)', shortLabel: 'Journalier', icon: Calendar },
-  { id: 'ventes', label: 'Ventes & Locations', shortLabel: 'Ventes', icon: ShoppingBag },
-  { id: 'prix-revient', label: 'Prix de Revient & Compacité', shortLabel: 'Coûts', icon: Calculator },
   { id: 'resultat', label: 'Résultat & Seuil', shortLabel: 'Résultat', icon: FileSpreadsheet },
-  { id: 'stocks', label: 'Stocks & Report', shortLabel: 'Stocks', icon: PackageCheck },
   { id: 'parametres', label: 'Paramètres & Sécurité', shortLabel: 'Paramètres', icon: Settings },
 ];
 

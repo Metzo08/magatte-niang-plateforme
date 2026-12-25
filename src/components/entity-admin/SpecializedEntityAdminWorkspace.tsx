@@ -18,6 +18,8 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { EntityInterconnectionBar } from './EntityInterconnectionBar';
+import { EntityStorageQuotaCard } from './EntityStorageQuotaCard';
+import { SbsGroupDaoArchivePanel } from './SbsGroupDaoArchivePanel';
 import { UnifiedEntityCrudWorkspace } from './UnifiedEntityCrudWorkspace';
 import { getEntityAdminSpec } from '@/data/entityAdminRegistry';
 import type { ManagedEntityId } from '@/lib/entityAuth';
@@ -332,28 +334,34 @@ export function SpecializedEntityAdminWorkspace({
           </div>
         )}
 
-        {/* Espace de travail CRUD complet (Dossiers, Clients, Photos, Factures SYSCOHADA) */}
-        <UnifiedEntityCrudWorkspace entityId={entityId} />
-
-        {/* KPIs */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-            <p className="text-xs text-slate-400">Opérations métier actives</p>
-            <p className="text-2xl font-bold text-white mt-1">{tasks.length}</p>
+        {/* KPIs alignés sur le modèle Tableau de bord P2M */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <p className="text-[11px] font-mono text-slate-400 uppercase">Opérations métier actives</p>
+            <p className="text-2xl font-bold text-sky-400 mt-1">{tasks.length}</p>
           </div>
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-            <p className="text-xs text-slate-400">Demandes & transferts reçus</p>
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <p className="text-[11px] font-mono text-slate-400 uppercase">Demandes &amp; transferts reçus</p>
             <p className="text-2xl font-bold text-amber-400 mt-1">{leads.length}</p>
           </div>
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-            <p className="text-xs text-slate-400">Devis liés à {spec.shortName}</p>
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <p className="text-[11px] font-mono text-slate-400 uppercase">Devis liés à {spec.shortName}</p>
             <p className="text-2xl font-bold text-emerald-400 mt-1">{quotes.length}</p>
           </div>
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-            <p className="text-xs text-slate-400">Entités interconnectées</p>
-            <p className="text-2xl font-bold text-sky-400 mt-1">{spec.connections.length}</p>
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <p className="text-[11px] font-mono text-slate-400 uppercase">Entités interconnectées</p>
+            <p className="text-2xl font-bold text-white mt-1">{spec.connections.length}</p>
           </div>
         </div>
+
+        {/* Quota Stockage Cloud R2 dédié (5 To écosystème dont 2 To SERMA BTP) */}
+        <EntityStorageQuotaCard entityId={entityId} />
+
+        {/* Archivage DAO / Devis par dossier & Offre technique/financière PDF/Word/Excel pour SB-S GROUP */}
+        {entityId === 'sbs-group' && <SbsGroupDaoArchivePanel entityId="sbs-group" />}
+
+        {/* Espace de travail CRUD complet (Dossiers, Clients, Photos, Factures SYSCOHADA) */}
+        <UnifiedEntityCrudWorkspace entityId={entityId} />
 
         {/* Interconnexions métier */}
         <section className="bg-slate-900 border border-slate-800 rounded-xl p-5">

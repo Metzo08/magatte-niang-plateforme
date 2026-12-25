@@ -11,6 +11,11 @@ import {
   type ProfitabilityLine,
   type StockSyncAlertItem,
 } from '@/components/entity-admin/EntityProfitabilityWorkspace';
+import { EntityStorageQuotaCard } from '@/components/entity-admin/EntityStorageQuotaCard';
+import {
+  P2mArticleSearchView,
+  P2mDailyCalcJournalView,
+} from './P2mSearchAndDailyPanel';
 import { ImageUploadField } from '@/components/entity-admin/ImageUploadField';
 import { ConfirmDeleteModal } from '@/components/entity-admin/ConfirmDeleteModal';
 import { AdminCompactModal } from '@/components/entity-admin/AdminCompactModal';
@@ -112,6 +117,8 @@ type P2mTab =
   | 'invoices'
   | 'expenses'
   | 'catalogue'
+  | 'search'
+  | 'daily'
   | 'divers'
   | 'needs'
   | 'clients'
@@ -499,6 +506,17 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
               badge: products.length,
             },
             {
+              key: 'search' as P2mTab,
+              label: 'Recherche articles',
+              icon: Search,
+              badge: products.length,
+            },
+            {
+              key: 'daily' as P2mTab,
+              label: 'Suivi journalier (Calculs)',
+              icon: Calculator,
+            },
+            {
               key: 'divers' as P2mTab,
               label: 'Articles Divers (Vente)',
               icon: ShoppingBag,
@@ -679,6 +697,7 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                   <div className="text-xs text-slate-400">CA Facturé (legacy)</div>
                 </div>
               </div>
+              <EntityStorageQuotaCard entityId="p2m" />
               <EntityProfitabilityWorkspace
                 entityId="p2m"
                 initialView="overview"
@@ -1627,6 +1646,13 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                 </div>
               )}
             </div>
+          ) : tab === 'search' ? (
+            <P2mArticleSearchView
+              products={products}
+              onSelectForQuote={() => setTab('quotes')}
+            />
+          ) : tab === 'daily' ? (
+            <P2mDailyCalcJournalView />
           ) : tab === 'clients' ? (
             <UnifiedEntityCrudWorkspace entityId="p2m" initialTab="clients" />
           ) : (

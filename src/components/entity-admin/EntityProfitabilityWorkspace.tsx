@@ -186,9 +186,9 @@ const ENTITY_PROFITABILITY_CONFIG: Record<ProfitabilityEntityId, EntityProfitabi
       'Location & Préfabriqués',
     ],
     units: ['m³', 'unité', 'm²', 'palette', 'camion', 'jour', 'forfait'],
-    baseCostLabel: 'Matières premières (Ciment, Sable, Gravier, Eau)',
-    logisticsCostLabel: "Main d'œuvre directe & Énergie machine",
-    extraCostLabel: 'Frais fixes / Livraison / Casse',
+    baseCostLabel: "Prix d'achat / Coût de production unitaire (devient le coût de revient)",
+    logisticsCostLabel: "Main d'œuvre directe / Transport & Énergie (optionnel)",
+    extraCostLabel: 'Frais fixes / Livraison / Casse (optionnel)',
     unitCostTitle: 'Prix de revient',
     sellingTitle: 'Prix de vente HT',
     expenseCategories: [
@@ -888,7 +888,17 @@ export function EntityProfitabilityWorkspace({
       );
     } else {
       setEditingDoc(null);
-      setDCode('');
+      const yr = new Date().getFullYear();
+      const entityTag = entityId === 'p2m' ? 'P2M' : entityId === 'sbs-industries' ? 'SBS-IND' : 'SBS-LOG';
+      const prefix = type === 'quote' ? `DEV-${entityTag}-${yr}-` : `FAC-${entityTag}-${yr}-`;
+      const existingList = type === 'quote' ? quotes : invoices;
+      let maxSeq = 0;
+      for (const row of existingList) {
+        const m = String(row.code || '').match(/(\d+)$/);
+        if (m) maxSeq = Math.max(maxSeq, Number(m[1]) || 0);
+      }
+      const nextNum = Math.max(maxSeq, existingList.length) + 1;
+      setDCode(`${prefix}${String(nextNum).padStart(4, '0')}`);
       setDTitle('');
       setDClientName('');
       setDClientPhone('');
@@ -2325,6 +2335,46 @@ export function EntityProfitabilityWorkspace({
                             title="Partager par WhatsApp"
                           >
                             <Share2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const lines = Array.isArray(inv.data?.lines) ? inv.data.lines : [];
+                              const bsNum = (inv.code || 'FAC').replace(/^FAC/i, 'BS');
+                              const dateStr = new Date().toLocaleDateString('fr-FR');
+                              const rowsHtml = lines
+                                .map(
+                                  (ln: any, i: number) =>
+                                    `<tr><td style="padding:8px;border:1px solid #cbd5e1;text-align:center">${i + 1}</td><td style="padding:8px;border:1px solid #cbd5e1">${String(ln.description || '')}</td><td style="padding:8px;border:1px solid #cbd5e1;text-align:center;font-weight:700">${Number(ln.qty) || 0}</td><td style="padding:8px;border:1px solid #cbd5e1;text-align:center">${String(ln.unit || 'unité')}</td><td style="padding:8px;border:1px solid #cbd5e1"></td></tr>`
+                                )
+                                .join('');
+                              const win = window.open('', '_blank', 'width=900,height=720');
+                              if (!win) return;
+                              win.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"/><title>Bon de sortie ${bsNum}</title></head><body style="font-family:Segoe UI,Arial,sans-serif;color:#0f172a;padding:32px;max-width:820px;margin:0 auto">
+                                <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #0b5d3b;padding-bottom:14px;margin-bottom:20px">
+                                  <div><h1 style="margin:0;font-size:20px;color:#0b5d3b">${cfg.legalHeader}</h1><p style="margin:4px 0 0;font-size:12px;color:#475569">${cfg.addressLine}<br/>${cfg.phoneLine}</p></div>
+                                  <div style="text-align:right"><div style="font-size:18px;font-weight:800;color:#0f172a">BON DE SORTIE / LIVRAISON</div><div style="font-size:13px;font-weight:700;color:#0b5d3b;margin-top:4px">N° ${bsNum}</div><div style="font-size:12px;color:#475569">Réf. facture : ${inv.code || ''} · Date : ${dateStr}</div></div>
+                                </div>
+                                <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 16px;margin-bottom:18px;font-size:13px">
+                                  <strong>Client :</strong> ${String(inv.data?.clientName || inv.title || '')} &nbsp;|&nbsp; <strong>Téléphone :</strong> ${String(inv.data?.clientPhone || '—')} &nbsp;|&nbsp; <strong>Chantier / Adresse :</strong> ${String(inv.data?.clientAddress || 'Dakar')}
+                                </div>
+                                <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:24px">
+                                  <thead><tr style="background:#0f172a;color:#fff"><th style="padding:9px;border:1px solid #0f172a">#</th><th style="padding:9px;border:1px solid #0f172a;text-align:left">Désignation (Briques, Hourdis, Pavés, Matériaux...)</th><th style="padding:9px;border:1px solid #0f172a">Quantité livrée</th><th style="padding:9px;border:1px solid #0f172a">Unité</th><th style="padding:9px;border:1px solid #0f172a">Observations</th></tr></thead>
+                                  <tbody>${rowsHtml || '<tr><td colspan="5" style="padding:12px;text-align:center;border:1px solid #cbd5e1">Aucune ligne</td></tr>'}</tbody>
+                                </table>
+                                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-top:28px;font-size:12px">
+                                  <div style="border:1px solid #cbd5e1;border-radius:8px;padding:12px;min-height:86px"><strong>Responsable Stock / Magasinier</strong><br/><span style="color:#64748b">Nom &amp; signature</span></div>
+                                  <div style="border:1px solid #cbd5e1;border-radius:8px;padding:12px;min-height:86px"><strong>Chauffeur / Véhicule</strong><br/><span style="color:#64748b">Immatriculation &amp; visa</span></div>
+                                  <div style="border:1px solid #cbd5e1;border-radius:8px;padding:12px;min-height:86px"><strong>Client / Réceptionnaire</strong><br/><span style="color:#64748b">Bon pour réception conforme</span></div>
+                                </div>
+                                <div style="margin-top:24px;text-align:right"><button onclick="window.print()" style="padding:10px 18px;background:#0b5d3b;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Imprimer le Bon de sortie</button></div>
+                              </body></html>`);
+                              win.document.close();
+                            }}
+                            className="p-1.5 rounded-lg bg-slate-800 hover:bg-amber-600/30 text-amber-300 mr-1"
+                            title="Imprimer Bon de sortie client (après livraison)"
+                          >
+                            <FileCheck2 className="w-3.5 h-3.5" />
                           </button>
                           <button
                             type="button"

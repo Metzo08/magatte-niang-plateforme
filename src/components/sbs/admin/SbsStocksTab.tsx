@@ -36,7 +36,7 @@ export default function SbsStocksTab({
     });
   };
 
-  const updateProductOpening = (code: string, val: number) => {
+  const updateProductStock = (code: string, field: 'opening' | 'entries', val: number) => {
     const prev = ledger.productStock[code] ?? { opening: 0, entries: 0 };
     onChangeLedger({
       ...ledger,
@@ -44,11 +44,15 @@ export default function SbsStocksTab({
         ...ledger.productStock,
         [code]: {
           ...prev,
-          opening: val,
+          [field]: val,
         },
       },
     });
   };
+
+  const totalProdEntries = prodRows.reduce((s, p) => s + (p.entries || 0), 0);
+  const totalProdExits = prodRows.reduce((s, p) => s + (p.exits || 0), 0);
+  const totalProdClosing = prodRows.reduce((s, p) => s + (p.closing || 0), 0);
 
   return (
     <div className="space-y-6">
@@ -133,21 +137,37 @@ export default function SbsStocksTab({
         </div>
       </div>
 
-      {/* Produits finis */}
+      {/* Synthèse rapide Stock Produits Finis (Briques, Hourdis, Pavés) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 p-4">
+          <div className="text-[11px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Total produit (Briques, Hourdis, Pavés)</div>
+          <div className="text-2xl font-extrabold text-emerald-800 dark:text-emerald-200 font-mono mt-1">+{fmtNum(totalProdEntries)}</div>
+        </div>
+        <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 p-4">
+          <div className="text-[11px] font-bold uppercase text-amber-700 dark:text-amber-300">Total vendu / livré</div>
+          <div className="text-2xl font-extrabold text-amber-800 dark:text-amber-200 font-mono mt-1">-{fmtNum(totalProdExits)}</div>
+        </div>
+        <div className="rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 p-4">
+          <div className="text-[11px] font-bold uppercase text-sky-700 dark:text-sky-300">Stock restant disponible</div>
+          <div className="text-2xl font-extrabold text-sky-800 dark:text-sky-200 font-mono mt-1">{fmtNum(totalProdClosing)}</div>
+        </div>
+      </div>
+
+      {/* Produits finis (Briques, Hourdis, Pavés, Bordures) */}
       <div className="bg-white dark:bg-brand-800 border border-neutral-200 dark:border-brand-700 rounded-l overflow-hidden shadow-elev-1">
         <div className="p-4 border-b border-neutral-200 dark:border-brand-700 font-title font-bold text-sm text-brand-900 dark:text-white">
-          2. Produits Finis (Entrées = Production · Sorties = Ventes)
+          2. Stocks Produits Finis : Briques, Hourdis, Pavés &amp; Agglos (Produit · Vendu · Restant)
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-brand-900 text-white text-left">
               <tr>
                 <th className="py-2.5 px-3">Code</th>
-                <th className="py-2.5 px-3">Produit</th>
+                <th className="py-2.5 px-3">Article (Briques, Hourdis, Pavés...)</th>
                 <th className="py-2.5 px-3 text-right">Stock début</th>
-                <th className="py-2.5 px-3 text-right">Entrées (Prod.)</th>
-                <th className="py-2.5 px-3 text-right">Sorties (Ventes)</th>
-                <th className="py-2.5 px-3 text-right">Stock fin</th>
+                <th className="py-2.5 px-3 text-right">Produit / Entrées</th>
+                <th className="py-2.5 px-3 text-right">Vendu / Sorties</th>
+                <th className="py-2.5 px-3 text-right">Restant en stock</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100 dark:divide-brand-700">
@@ -159,14 +179,20 @@ export default function SbsStocksTab({
                     <input
                       type="number"
                       value={p.opening}
-                      onChange={(e) => updateProductOpening(p.code, Number(e.target.value) || 0)}
+                      onChange={(e) => updateProductStock(p.code, 'opening', Number(e.target.value) || 0)}
                       className="w-24 px-2 py-1 text-right rounded border border-amber-300 dark:border-brand-700 bg-amber-50/70 dark:bg-brand-950 font-mono tabular-nums"
                     />
                   </td>
-                  <td className="py-2 px-3 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
-                    +{fmtNum(p.entries)}
+                  <td className="py-1.5 px-3 text-right">
+                    <input
+                      type="number"
+                      value={ledger.productStock[p.code]?.entries ?? p.entries}
+                      onChange={(e) => updateProductStock(p.code, 'entries', Number(e.target.value) || 0)}
+                      className="w-24 px-2 py-1 text-right rounded border border-emerald-300 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/40 font-mono tabular-nums text-emerald-700 dark:text-emerald-300 font-bold"
+                      title="Quantité produite ou entrée en stock"
+                    />
                   </td>
-                  <td className="py-2 px-3 text-right font-mono tabular-nums text-amber-700 dark:text-amber-300">
+                  <td className="py-2 px-3 text-right font-mono tabular-nums text-amber-700 dark:text-amber-300 font-semibold">
                     -{fmtNum(p.exits)}
                   </td>
                   <td

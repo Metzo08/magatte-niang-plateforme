@@ -517,9 +517,21 @@ export function UnifiedEntityCrudWorkspace({
         };
       } else if (subTab === 'clients') {
         if (!cliName.trim()) throw new Error('Le nom du client est requis.');
+        const existingClients = items.filter((it) => it.recordType === 'client');
+        let maxCliSeq = 0;
+        for (const c of existingClients) {
+          const m = String(c.code || '').match(/(\d+)$/);
+          if (m) maxCliSeq = Math.max(maxCliSeq, Number(m[1]) || 0);
+        }
+        const nextCliCode =
+          editingItem?.code ||
+          `CLI-${entityId.toUpperCase().replace(/[^A-Z0-9]/g, '')}-${String(
+            Math.max(maxCliSeq, existingClients.length) + 1
+          ).padStart(4, '0')}`;
         payload = {
           recordType: 'client',
           title: cliName.trim(),
+          code: nextCliCode,
           status: 'Actif',
           data: {
             company: cliCompany.trim(),

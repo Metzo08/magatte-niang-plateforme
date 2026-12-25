@@ -15,6 +15,7 @@ import {
 import type { SbsErpComputedReport } from '@/lib/sbsErpCalc';
 import type { SbsMonthlyLedgerData } from '@/lib/sbsErpDefaults';
 import { fmtFCFA, fmtNum, fmtPct, MONTHS_FR } from './sbsFormat';
+import { EntityStorageQuotaCard } from '@/components/entity-admin/EntityStorageQuotaCard';
 
 export type SbsAdminTabId =
   | 'dashboard'
@@ -52,6 +53,7 @@ export default function SbsDashboardTab({
 
   return (
     <div className="space-y-6">
+      <EntityStorageQuotaCard entityId="sbs-industries" />
       {/* KPI Hero Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="bg-white dark:bg-brand-800 border border-neutral-200 dark:border-brand-700 rounded-l p-4 shadow-elev-1">
