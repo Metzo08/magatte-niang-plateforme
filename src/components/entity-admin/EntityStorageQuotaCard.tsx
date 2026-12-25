@@ -1,9 +1,9 @@
 'use client';
 
 import React from 'react';
-import { HardDrive, Cloud } from 'lucide-react';
+import { HardDrive, Server } from 'lucide-react';
 import {
-  ECOSYSTEM_TOTAL_STORAGE_GB,
+  STORAGE_PROVIDER_LABEL,
   getEntityStorageQuota,
 } from '@/lib/storageQuotas';
 
@@ -33,15 +33,15 @@ export function EntityStorageQuotaCard({
           </span>
           <div>
             <p className="text-xs font-extrabold text-slate-900 dark:text-white leading-tight">
-              Stockage Cloud R2 · {quota.label}
+              Espace GED · {quota.label}
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Quota alloué : <strong className="text-slate-800 dark:text-slate-200">{quota.quotaLabel}</strong> sur {ECOSYSTEM_TOTAL_STORAGE_GB / 1024} To écosystème ({quota.sharePct} %)
+              Quota réservé : <strong className="text-slate-800 dark:text-slate-200">{quota.quotaLabel}</strong> sur 5 To mutualisés ({quota.sharePct} %)
             </p>
           </div>
         </div>
         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5 text-[11px] font-bold">
-          <Cloud className="w-3 h-3" /> R2 prêt (0 FCFA bande passante)
+          <Server className="w-3 h-3" /> {STORAGE_PROVIDER_LABEL}
         </span>
       </div>
 

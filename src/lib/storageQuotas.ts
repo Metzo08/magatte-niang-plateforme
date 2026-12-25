@@ -1,76 +1,87 @@
 /**
- * Répartition officielle du stockage Cloud R2 (5 To = 5 120 Go)
- * de l'Écosystème Magatte Niang :
- * - SERMA BTP : 2 To (2 048 Go) pour les maquettes 3D/BIM, plans CAO/DWG/IFC et notes de calcul
- * - 3 To restants (3 072 Go) répartis entre les autres entités du groupe
+ * Décision d'architecture officielle GED — Écosystème Magatte Niang
+ * Infrastructure mutualisée : Hetzner Storage Box BX21 (5 To) + Hostinger VPS KVM 1 (4 Go RAM)
+ * Répartition exacte entre les 7 entités :
+ * - SERMA BTP : 2 To (2 048 Go · 40 %)
+ * - 6 autres entités : 500 Go chacune (6 × 500 Go = 3 To · 60 %)
+ * Total : 5 To mutualisés (7 espaces cloisonnés)
  */
 
 export interface EntityStorageQuota {
   entityId: string;
   label: string;
+  folderKey: string;
   quotaGB: number;
   quotaLabel: string;
   sharePct: number;
   purpose: string;
 }
 
-export const ECOSYSTEM_TOTAL_STORAGE_GB = 5120; // 5 To exacts
+export const ECOSYSTEM_TOTAL_STORAGE_GB = 5000; // 5 To (2 000 Go SERMA + 6 x 500 Go)
+export const STORAGE_PROVIDER_LABEL = 'Hetzner Storage Box BX21 · 5 To';
 
 export const ENTITY_STORAGE_QUOTAS: Record<string, EntityStorageQuota> = {
   'serma-btp': {
     entityId: 'serma-btp',
     label: 'SERMA BTP',
-    quotaGB: 2048,
-    quotaLabel: '2 To (2 048 Go)',
+    folderKey: 'serma-btp',
+    quotaGB: 2000,
+    quotaLabel: '2 To (2 000 Go)',
     sharePct: 40,
     purpose: 'Maquettes 3D/BIM, plans DWG/IFC, notes de calcul Eurocodes et archives chantiers',
   },
   'sbs-group': {
     entityId: 'sbs-group',
     label: 'SB-S GROUP',
-    quotaGB: 800,
-    quotaLabel: '800 Go',
-    sharePct: 15.6,
+    folderKey: 'sbs-group',
+    quotaGB: 500,
+    quotaLabel: '500 Go',
+    sharePct: 10,
     purpose: 'Archivage DAO, devis, offres techniques et financières (PDF, Word, Excel), marchés BTP',
   },
   'sbs-industries': {
     entityId: 'sbs-industries',
     label: 'SB-S INDUSTRIE',
-    quotaGB: 600,
-    quotaLabel: '600 Go',
-    sharePct: 11.7,
+    folderKey: 'sbs-industries',
+    quotaGB: 500,
+    quotaLabel: '500 Go',
+    sharePct: 10,
     purpose: 'Factures, bons de sortie, stocks briques/hourdis/pavés, fiches qualité et BPE',
   },
   'sbs-labo': {
     entityId: 'sbs-labo',
     label: 'SB-S LABO',
+    folderKey: 'sbs-labo',
     quotaGB: 500,
     quotaLabel: '500 Go',
-    sharePct: 9.8,
+    sharePct: 10,
     purpose: 'PV géotechniques C2/A3, rapports écrasement béton, photos carottages',
   },
   'sbs-logistik': {
     entityId: 'sbs-logistik',
     label: 'SB-S LOGISTIK',
-    quotaGB: 450,
-    quotaLabel: '450 Go',
-    sharePct: 8.8,
+    folderKey: 'sbs-logistik',
+    quotaGB: 500,
+    quotaLabel: '500 Go',
+    sharePct: 10,
     purpose: 'Dossiers engins, contrats de location, factures et suivis maintenance flotte',
   },
   p2m: {
     entityId: 'p2m',
     label: 'P2M SHOWROOM',
-    quotaGB: 422,
-    quotaLabel: '422 Go',
-    sharePct: 8.2,
+    folderKey: 'p2m',
+    quotaGB: 500,
+    quotaLabel: '500 Go',
+    sharePct: 10,
     purpose: 'Catalogue HD carreaux/sanitaires, factures, bons de sortie et suivi journalier',
   },
   pgt: {
     entityId: 'pgt',
     label: 'PGT & Direction Magatte Niang',
-    quotaGB: 300,
-    quotaLabel: '300 Go',
-    sharePct: 5.9,
+    folderKey: 'pgt',
+    quotaGB: 500,
+    quotaLabel: '500 Go',
+    sharePct: 10,
     purpose: 'Dossiers import/transit Dubaï, archives direction générale et presse',
   },
 };
@@ -80,10 +91,11 @@ export function getEntityStorageQuota(entityId: string): EntityStorageQuota {
     ENTITY_STORAGE_QUOTAS[entityId] || {
       entityId,
       label: entityId.toUpperCase(),
-      quotaGB: 300,
-      quotaLabel: '300 Go',
-      sharePct: 5.9,
-      purpose: 'Stockage Cloud R2 dédié à l’entité',
+      folderKey: entityId.toLowerCase().replace(/[^a-z0-9-]/g, '-'),
+      quotaGB: 500,
+      quotaLabel: '500 Go',
+      sharePct: 10,
+      purpose: 'Espace documentaire cloisonné sur Hetzner BX21 (5 To mutualisés)',
     }
   );
 }
