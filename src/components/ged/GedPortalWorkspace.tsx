@@ -1,0 +1,981 @@
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  HardDrive,
+  FolderOpen,
+  FileText,
+  Upload,
+  Search,
+  Share2,
+  Bell,
+  ShieldCheck,
+  Users,
+  History,
+  LogOut,
+  Plus,
+  Download,
+  Trash2,
+  RefreshCw,
+  Layers,
+  CheckCircle2,
+  AlertTriangle,
+  Lock,
+  ArrowLeft,
+} from 'lucide-react';
+import {
+  DEFAULT_GED_API_URL,
+  formatBytesFr,
+  gedFetch,
+  getGedApiUrl,
+  getStoredSession,
+  saveStoredSession,
+  setGedApiUrl,
+  type GedAuditLog,
+  type GedDocument,
+  type GedDocumentVersion,
+  type GedEntitySummary,
+  type GedFolder,
+  type GedNotification,
+  type GedRole,
+  type GedUser,
+} from '@/lib/gedApiClient';
+import { ENTITY_STORAGE_QUOTAS } from '@/lib/storageQuotas';
+
+type GedTab = 'dashboard' | 'documents' | 'users' | 'notifications' | 'audit';
+
+const DEMO_ENTITIES: GedEntitySummary[] = Object.values(ENTITY_STORAGE_QUOTAS).map((q) => ({
+  id: q.entityId,
+  name: q.label,
+  storageSubpath: q.folderKey,
+  description: q.purpose,
+  quotaBytes: q.quotaGB * 1024 * 1024 * 1024,
+  usedBytes: 0,
+  usagePercent: 0,
+  documentsCount: 0,
+}));
+
+export function GedPortalWorkspace() {
+  const [apiUrl, setApiUrlState] = useState(DEFAULT_GED_API_URL);
+  const [sessionUser, setSessionUser] = useState<GedUser | null>(null);
+  const [demoMode, setDemoMode] = useState(false);
+
+  // Login form
+  const [email, setEmail] = useState('dg@magatteniang-expert.sn');
+  const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
+
+  // Active tab & filters
+  const [tab, setTab] = useState<GedTab>('dashboard');
+  const [selectedEntity, setSelectedEntity] = useState<string>('serma-btp');
+  const [selectedFolder, setSelectedFolder] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [toast, setToast] = useState<{ msg: string; err?: boolean } | null>(null);
+
+  // Data
+  const [entities, setEntities] = useState<GedEntitySummary[]>(DEMO_ENTITIES);
+  const [storageProvider, setStorageProvider] = useState('Hetzner Storage Box BX21 · 5 To');
+  const [folders, setFolders] = useState<GedFolder[]>([]);
+  const [documents, setDocuments] = useState<GedDocument[]>([]);
+  const [users, setUsers] = useState<Array<{ id: string; email: string; full_name: string; role: GedRole; entity_id: string; is_active: boolean }>>([]);
+  const [notifications, setNotifications] = useState<GedNotification[]>([]);
+  const [auditLogs, setAuditLogs] = useState<GedAuditLog[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  // Modals / forms
+  const [newFolderName, setNewFolderName] = useState('');
+  const [uploadTitle, setUploadTitle] = useState('');
+  const [uploadCategory, setUploadCategory] = useState('DAO / Devis');
+  const [uploading, setUploading] = useState(false);
+  const [versionsDoc, setVersionsDoc] = useState<GedDocument | null>(null);
+  const [versionsList, setVersionsList] = useState<GedDocumentVersion[]>([]);
+  const [shareDoc, setShareDoc] = useState<GedDocument | null>(null);
+  const [shareTargetEntity, setShareTargetEntity] = useState('sbs-group');
+  const [shareLinkResult, setShareLinkResult] = useState('');
+  const [newUserForm, setNewUserForm] = useState({
+    email: '',
+    fullName: '',
+    password: '',
+    role: 'COLLABORATOR' as GedRole,
+    entityId: 'serma-btp',
+  });
+
+  const notify = (msg: string, err = false) => {
+    setToast({ msg, err });
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  useEffect(() => {
+    setApiUrlState(getGedApiUrl());
+    const stored = getStoredSession();
+    if (stored?.user) {
+      setSessionUser(stored.user);
+      if (stored.user.entityId) setSelectedEntity(stored.user.entityId);
+    }
+  }, []);
+
+  const loadAll = useCallback(async () => {
+    if (!sessionUser || demoMode) return;
+    setLoading(true);
+    try {
+      const [entRes, foldRes, docRes, notifRes, auditRes] = await Promise.all([
+        gedFetch('/api/entities'),
+        gedFetch(`/api/folders?entityId=${encodeURIComponent(selectedEntity)}`),
+        gedFetch(
+          `/api/documents?entityId=${encodeURIComponent(selectedEntity)}${
+            selectedFolder ? `&folderId=${encodeURIComponent(selectedFolder)}` : ''
+          }${searchQuery.trim() ? `&q=${encodeURIComponent(searchQuery.trim())}` : ''}`
+        ),
+        gedFetch('/api/notifications'),
+        gedFetch(`/api/audit?entityId=${encodeURIComponent(selectedEntity)}`),
+      ]);
+      if (entRes.ok) {
+        const ej = await entRes.json();
+        if (Array.isArray(ej.entities)) setEntities(ej.entities);
+        if (ej.storageProvider) setStorageProvider(ej.storageProvider);
+      }
+      if (foldRes.ok) {
+        const fj = await foldRes.json();
+        setFolders(Array.isArray(fj.folders) ? fj.folders : []);
+      }
+      if (docRes.ok) {
+        const dj = await docRes.json();
+        setDocuments(Array.isArray(dj.documents) ? dj.documents : []);
+      }
+      if (notifRes.ok) {
+        const nj = await notifRes.json();
+        setNotifications(Array.isArray(nj.notifications) ? nj.notifications : []);
+      }
+      if (auditRes.ok) {
+        const aj = await auditRes.json();
+        setAuditLogs(Array.isArray(aj.logs) ? aj.logs : []);
+      }
+      if (sessionUser.role === 'DG' || sessionUser.role === 'ENTITY_ADMIN') {
+        const uRes = await gedFetch('/api/users');
+        if (uRes.ok) {
+          const uj = await uRes.json();
+          if (Array.isArray(uj)) setUsers(uj);
+        }
+      }
+    } catch {
+      notify('Serveur GED inaccessible (vérifier URL VPS ou activer le mode aperçu).', true);
+    } finally {
+      setLoading(false);
+    }
+  }, [sessionUser, demoMode, selectedEntity, selectedFolder, searchQuery]);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthLoading(true);
+    setGedApiUrl(apiUrl);
+    try {
+      const res = await fetch(`${apiUrl.replace(/\/+$/, '')}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || 'Identifiants invalides.');
+      saveStoredSession(data);
+      setSessionUser(data.user);
+      setDemoMode(false);
+      if (data.user.entityId) setSelectedEntity(data.user.entityId);
+    } catch (err: any) {
+      setAuthError(err?.message || 'Impossible de joindre le serveur GED NestJS.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const enterPreviewMode = () => {
+    setDemoMode(true);
+    setSessionUser({
+      id: 'demo-dg',
+      email: 'dg@magatteniang-expert.sn',
+      fullName: 'Magatte NIANG (Aperçu GED · 5 To)',
+      role: 'DG',
+      entityId: null,
+    });
+    setEntities(DEMO_ENTITIES);
+    setDocuments([
+      {
+        id: 'demo-1',
+        entity_id: 'serma-btp',
+        folder_id: null,
+        title: 'Note de calcul Eurocodes · Hangar Rufisque',
+        description: 'Modélisation 3D/BIM & charpente métallique',
+        category: 'Études BIM',
+        current_version: 2,
+        mime_type: 'application/pdf',
+        original_name: 'Note_Calcul_Hangar_Rufisque_v2.pdf',
+        size_bytes: 4_850_000,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        uploaded_by_name: 'Direction SERMA BTP',
+      },
+      {
+        id: 'demo-2',
+        entity_id: 'sbs-group',
+        folder_id: null,
+        title: 'DAO Marché Sandaga R+7 · Offre Technique & Financière',
+        description: 'Dossier complet PDF + Word + BPU Excel',
+        category: 'DAO / Devis',
+        current_version: 1,
+        mime_type: 'application/pdf',
+        original_name: 'OFFRE_TECHNIQUE_FINANCIERE_01_2026.pdf',
+        size_bytes: 2_310_000,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        uploaded_by_name: 'Bureau Méthodes SB-S GROUP',
+      },
+    ]);
+  };
+
+  const handleLogout = async () => {
+    const stored = getStoredSession();
+    if (!demoMode && stored?.refreshToken) {
+      await gedFetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: stored.refreshToken }),
+      }).catch(() => {});
+    }
+    saveStoredSession(null);
+    setSessionUser(null);
+    setDemoMode(false);
+  };
+
+  const handleCreateFolder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newFolderName.trim()) return;
+    if (demoMode) {
+      setFolders((prev) => [
+        ...prev,
+        { id: `f-${Date.now()}`, entity_id: selectedEntity, parent_id: null, name: newFolderName.trim(), created_at: new Date().toISOString() },
+      ]);
+      setNewFolderName('');
+      notify('Dossier créé (mode aperçu).');
+      return;
+    }
+    const res = await gedFetch('/api/folders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ entityId: selectedEntity, name: newFolderName.trim() }),
+    });
+    if (res.ok) {
+      setNewFolderName('');
+      notify('Dossier créé sur PostgreSQL.');
+      loadAll();
+    } else {
+      notify('Impossible de créer le dossier.', true);
+    }
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      if (demoMode) {
+        setDocuments((prev) => [
+          {
+            id: `doc-${Date.now()}`,
+            entity_id: selectedEntity,
+            folder_id: selectedFolder || null,
+            title: uploadTitle.trim() || file.name,
+            description: '',
+            category: uploadCategory,
+            current_version: 1,
+            mime_type: file.type || 'application/octet-stream',
+            original_name: file.name,
+            size_bytes: file.size,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            uploaded_by_name: sessionUser?.fullName,
+          },
+          ...prev,
+        ]);
+        setUploadTitle('');
+        notify(`« ${file.name} » ajouté (mode aperçu). Connectez le VPS Hetzner pour le stockage 5 To réel.`);
+        return;
+      }
+
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('entityId', selectedEntity);
+      if (selectedFolder) fd.append('folderId', selectedFolder);
+      if (uploadTitle.trim()) fd.append('title', uploadTitle.trim());
+      fd.append('category', uploadCategory);
+
+      const res = await gedFetch('/api/documents', { method: 'POST', body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || 'Échec du dépôt.');
+      setUploadTitle('');
+      notify(`Document « ${file.name} » stocké et chiffré sur ${storageProvider}.`);
+      loadAll();
+    } catch (err: any) {
+      notify(err?.message || 'Erreur upload', true);
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleUploadNewVersion = async (doc: GedDocument, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (demoMode) {
+      setDocuments((prev) => prev.map((d) => (d.id === doc.id ? { ...d, current_version: d.current_version + 1, original_name: file.name } : d)));
+      notify(`Version v${doc.current_version + 1} enregistrée (aperçu).`);
+      e.target.value = '';
+      return;
+    }
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('changeNote', `Nouvelle version déposée par ${sessionUser?.fullName}`);
+    const res = await gedFetch(`/api/documents/${doc.id}/versions`, { method: 'POST', body: fd });
+    if (res.ok) {
+      notify(`Nouvelle version v${doc.current_version + 1} enregistrée.`);
+      loadAll();
+      openVersionsModal(doc);
+    } else {
+      notify('Échec ajout de version.', true);
+    }
+    e.target.value = '';
+  };
+
+  const openVersionsModal = async (doc: GedDocument) => {
+    setVersionsDoc(doc);
+    if (demoMode) {
+      setVersionsList([
+        { id: 'v1', version_number: doc.current_version, original_name: doc.original_name, mime_type: doc.mime_type, size_bytes: doc.size_bytes, change_note: 'Version courante', created_at: doc.updated_at, uploaded_by_name: doc.uploaded_by_name },
+      ]);
+      return;
+    }
+    const res = await gedFetch(`/api/documents/${doc.id}/versions`);
+    if (res.ok) {
+      const data = await res.json();
+      setVersionsList(Array.isArray(data.versions) ? data.versions : []);
+    }
+  };
+
+  const handleDownload = async (doc: GedDocument) => {
+    if (demoMode) {
+      notify('Téléchargement réel actif dès connexion au backend NestJS + Hetzner BX21.');
+      return;
+    }
+    const res = await gedFetch(`/api/documents/${doc.id}/download`);
+    if (!res.ok) {
+      notify('Impossible de télécharger ce document.', true);
+      return;
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = doc.original_name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  };
+
+  const handleCreateShare = async (createPublicLink: boolean) => {
+    if (!shareDoc) return;
+    if (demoMode) {
+      setShareLinkResult(createPublicLink ? `${apiUrl}/api/shares/public/demo-token-24h` : `Partagé avec ${shareTargetEntity} (aperçu).`);
+      return;
+    }
+    const res = await gedFetch('/api/shares', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        documentId: shareDoc.id,
+        targetEntityId: createPublicLink ? undefined : shareTargetEntity,
+        permission: 'DOWNLOAD',
+        expiresInHours: 72,
+        createPublicLink,
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.share?.public_token) {
+        setShareLinkResult(`${getGedApiUrl()}/api/shares/public/${data.share.public_token}`);
+      } else {
+        setShareLinkResult(`Partagé avec l'espace ${shareTargetEntity} (valable 72h).`);
+      }
+      notify('Partage sécurisé créé.');
+    }
+  };
+
+  const handleCreateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (demoMode) {
+      setUsers((prev) => [{ id: `u-${Date.now()}`, email: newUserForm.email, full_name: newUserForm.fullName, role: newUserForm.role, entity_id: newUserForm.entityId, is_active: true }, ...prev]);
+      setNewUserForm({ email: '', fullName: '', password: '', role: 'COLLABORATOR', entityId: selectedEntity });
+      notify('Collaborateur ajouté (aperçu).');
+      return;
+    }
+    const res = await gedFetch('/api/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newUserForm),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      setNewUserForm({ email: '', fullName: '', password: '', role: 'COLLABORATOR', entityId: selectedEntity });
+      notify('Collaborateur créé avec succès.');
+      loadAll();
+    } else {
+      notify(data.message || 'Erreur création collaborateur.', true);
+    }
+  };
+
+  const totalQuotaBytes = useMemo(() => entities.reduce((s, e) => s + e.quotaBytes, 0), [entities]);
+  const totalUsedBytes = useMemo(() => entities.reduce((s, e) => s + e.usedBytes, 0), [entities]);
+  const unreadNotifs = notifications.filter((n) => !n.is_read).length;
+
+  // ==================== ÉCRAN DE CONNEXION ====================
+  if (!sessionUser) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-7 space-y-6 shadow-2xl">
+          <div className="space-y-2 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto">
+              <HardDrive className="w-6 h-6" />
+            </div>
+            <h1 className="text-xl font-extrabold text-white">GED Écosystème Magatte Niang</h1>
+            <p className="text-xs text-slate-400">
+              Plateforme documentaire mutualisée · 5 To (Hetzner BX21) · 7 espaces cloisonnés
+            </p>
+          </div>
+
+          <form onSubmit={handleLogin} className="space-y-3.5 text-xs">
+            <div>
+              <label className="block text-slate-400 font-semibold mb-1">URL API Backend GED (VPS Hostinger)</label>
+              <input
+                type="url"
+                value={apiUrl}
+                onChange={(e) => setApiUrlState(e.target.value)}
+                className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-white font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-400 font-semibold mb-1">Email professionnel</label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-400 font-semibold mb-1">Mot de passe</label>
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-white"
+              />
+            </div>
+
+            {authError && (
+              <div className="rounded-xl bg-rose-950/70 border border-rose-700 px-3 py-2 text-rose-200 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{authError}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={authLoading}
+              className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition disabled:opacity-60"
+            >
+              {authLoading ? 'Connexion sécurisée…' : 'Se connecter à la GED'}
+            </button>
+          </form>
+
+          <div className="pt-3 border-t border-slate-800 space-y-2.5 text-center">
+            <button
+              type="button"
+              onClick={enterPreviewMode}
+              className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-bold transition"
+            >
+              Ouvrir en mode aperçu (avant achat VPS / Hetzner)
+            </button>
+            <Link href="/" className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white">
+              <ArrowLeft className="w-3.5 h-3.5" /> Retour au portail Magatte Niang
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ==================== ESPACE GED CONNECTÉ ====================
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+      <header className="border-b border-slate-800 bg-slate-900/95 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center">
+            <HardDrive className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="text-sm font-extrabold text-white flex items-center gap-2">
+              GED Écosystème Magatte Niang · 5 To
+              {demoMode && (
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold">
+                  Mode aperçu
+                </span>
+              )}
+            </div>
+            <div className="text-[11px] text-slate-400">
+              {sessionUser.fullName} · Rôle : <strong className="text-emerald-400">{sessionUser.role}</strong> · {storageProvider}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={loadAll}
+            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold inline-flex items-center gap-1.5"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Actualiser
+          </button>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="px-3 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/30 text-xs font-bold text-rose-300 inline-flex items-center gap-1.5"
+          >
+            <LogOut className="w-3.5 h-3.5" /> Déconnexion
+          </button>
+        </div>
+      </header>
+
+      {toast && (
+        <div
+          className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl text-xs font-bold shadow-2xl border ${
+            toast.err ? 'bg-rose-950 border-rose-500 text-rose-200' : 'bg-emerald-950 border-emerald-500 text-emerald-200'
+          }`}
+        >
+          {toast.msg}
+        </div>
+      )}
+
+      <div className="flex-1 flex flex-col lg:flex-row">
+        {/* Barre latérale */}
+        <aside className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-slate-800 bg-slate-900/60 p-3 space-y-4">
+          <div className="flex lg:flex-col gap-1.5 overflow-x-auto">
+            {[
+              { id: 'dashboard' as GedTab, label: 'Tableau de bord (5 To)', icon: HardDrive },
+              { id: 'documents' as GedTab, label: 'Documents & Dossiers', icon: FolderOpen },
+              { id: 'users' as GedTab, label: 'Collaborateurs & Droits', icon: Users },
+              { id: 'notifications' as GedTab, label: `Alertes (${unreadNotifs})`, icon: Bell },
+              { id: 'audit' as GedTab, label: 'Historique & Audit', icon: ShieldCheck },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+                    tab === item.id ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-slate-800'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="hidden lg:block pt-3 border-t border-slate-800 space-y-1.5">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-2">
+              Espaces des 7 entités
+            </div>
+            {entities.map((ent) => (
+              <button
+                key={ent.id}
+                type="button"
+                onClick={() => {
+                  setSelectedEntity(ent.id);
+                  setSelectedFolder('');
+                  setTab('documents');
+                }}
+                className={`w-full text-left px-3 py-2 rounded-lg text-xs transition flex items-center justify-between ${
+                  selectedEntity === ent.id ? 'bg-slate-800 text-emerald-300 font-bold' : 'text-slate-400 hover:bg-slate-800/50'
+                }`}
+              >
+                <span className="truncate">{ent.name}</span>
+                <span className="text-[10px] font-mono opacity-80 shrink-0 ml-1">
+                  {ent.id === 'serma-btp' ? '2 To' : '500 Go'}
+                </span>
+              </button>
+            ))}
+          </div>
+        </aside>
+
+        {/* Contenu principal */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+          {tab === 'dashboard' && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+                  <div className="text-[11px] font-mono text-slate-400">STOCKAGE MUTUALISÉ</div>
+                  <div className="text-2xl font-extrabold text-emerald-400 mt-1">5 To (Hetzner BX21)</div>
+                  <div className="text-xs text-slate-400 mt-1">Utilisé : {formatBytesFr(totalUsedBytes)} / {formatBytesFr(totalQuotaBytes)}</div>
+                </div>
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+                  <div className="text-[11px] font-mono text-slate-400">ESPACES CLOISONNÉS</div>
+                  <div className="text-2xl font-extrabold text-white mt-1">{entities.length} entités</div>
+                  <div className="text-xs text-slate-400 mt-1">SERMA BTP 2 To (40%) · 6 entités × 500 Go</div>
+                </div>
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+                  <div className="text-[11px] font-mono text-slate-400">SÉCURITÉ & AUDIT</div>
+                  <div className="text-2xl font-extrabold text-sky-400 mt-1">JWT + SFTP Isolé</div>
+                  <div className="text-xs text-slate-400 mt-1">Magic bytes · Versions · 20 snapshots Hetzner</div>
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {entities.map((ent) => (
+                  <div key={ent.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-bold text-white text-sm">{ent.name}</h3>
+                        <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-2">{ent.description}</p>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[11px] font-mono font-bold shrink-0">
+                        {ent.id === 'serma-btp' ? '2 To' : '500 Go'}
+                      </span>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-[11px] text-slate-400 font-mono">
+                        <span>{formatBytesFr(ent.usedBytes)} utilisés</span>
+                        <span>{ent.usagePercent}%</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+                        <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${Math.min(100, ent.usagePercent)}%` }} />
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedEntity(ent.id);
+                        setTab('documents');
+                      }}
+                      className="w-full py-2 rounded-xl bg-slate-800 hover:bg-emerald-600 text-xs font-bold text-white transition"
+                    >
+                      Ouvrir l’espace ({ent.documentsCount} doc.)
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {tab === 'documents' && (
+            <div className="space-y-5">
+              {/* Barre d'actions dépôt + recherche */}
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-extrabold text-white">
+                      Espace documentaire : {entities.find((e) => e.id === selectedEntity)?.name || selectedEntity}
+                    </h2>
+                    <p className="text-xs text-slate-400">Dépôt sécurisé (PDF, Word, Excel, BIM DWG/IFC, images), classement par dossier, versions et partage.</p>
+                  </div>
+                  <div className="relative w-full sm:w-72">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Recherche plein texte..."
+                      className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid md:grid-cols-4 gap-3">
+                  <input
+                    type="text"
+                    value={uploadTitle}
+                    onChange={(e) => setUploadTitle(e.target.value)}
+                    placeholder="Titre du document (optionnel)"
+                    className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
+                  />
+                  <select
+                    value={uploadCategory}
+                    onChange={(e) => setUploadCategory(e.target.value)}
+                    className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
+                  >
+                    <option value="DAO / Devis">DAO / Devis</option>
+                    <option value="Offre technique & financière">Offre technique & financière</option>
+                    <option value="Facture / Bon de sortie">Facture / Bon de sortie</option>
+                    <option value="Études BIM / Plans">Études BIM / Plans</option>
+                    <option value="PV Qualité / Labo">PV Qualité / Labo</option>
+                    <option value="RH / Administratif">RH / Administratif</option>
+                  </select>
+                  <label className="md:col-span-2 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer transition">
+                    <Upload className="w-4 h-4" />
+                    {uploading ? 'Téléversement vers Hetzner BX21…' : 'Déposer un fichier (PDF, Word, Excel, DWG, Photo)'}
+                    <input type="file" className="hidden" onChange={handleFileUpload} />
+                  </label>
+                </div>
+
+                {/* Dossiers */}
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFolder('')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold ${!selectedFolder ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-300'}`}
+                  >
+                    Tous les dossiers
+                  </button>
+                  {folders.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setSelectedFolder(f.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 ${selectedFolder === f.id ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-300'}`}
+                    >
+                      <FolderOpen className="w-3.5 h-3.5" /> {f.name}
+                    </button>
+                  ))}
+                  <form onSubmit={handleCreateFolder} className="inline-flex items-center gap-1.5 ml-auto">
+                    <input
+                      type="text"
+                      value={newFolderName}
+                      onChange={(e) => setNewFolderName(e.target.value)}
+                      placeholder="Nouveau dossier..."
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white w-40"
+                    />
+                    <button type="submit" className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white inline-flex items-center gap-1">
+                      <Plus className="w-3.5 h-3.5" /> Créer
+                    </button>
+                  </form>
+                </div>
+              </div>
+
+              {/* Liste des documents */}
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead className="bg-slate-950 text-slate-400 text-left">
+                      <tr>
+                        <th className="py-3 px-4">Document</th>
+                        <th className="py-3 px-4">Catégorie</th>
+                        <th className="py-3 px-4">Version</th>
+                        <th className="py-3 px-4 text-right">Taille</th>
+                        <th className="py-3 px-4 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800">
+                      {documents.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="py-10 text-center text-slate-500">
+                            Aucun document dans cet espace pour le moment.
+                          </td>
+                        </tr>
+                      ) : (
+                        documents.map((doc) => (
+                          <tr key={doc.id} className="hover:bg-slate-800/40">
+                            <td className="py-3 px-4">
+                              <div className="font-bold text-white flex items-center gap-2">
+                                <FileText className="w-4 h-4 text-emerald-400 shrink-0" />
+                                <span>{doc.title}</span>
+                              </div>
+                              <div className="text-[11px] text-slate-400 font-mono mt-0.5">{doc.original_name}</div>
+                            </td>
+                            <td className="py-3 px-4">
+                              <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-200 font-semibold">{doc.category}</span>
+                            </td>
+                            <td className="py-3 px-4 font-mono font-bold text-sky-300">v{doc.current_version}</td>
+                            <td className="py-3 px-4 text-right font-mono text-slate-300">{formatBytesFr(doc.size_bytes)}</td>
+                            <td className="py-3 px-4 text-right">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button type="button" onClick={() => handleDownload(doc)} className="p-1.5 rounded-lg bg-slate-800 hover:bg-emerald-600 text-white" title="Télécharger">
+                                  <Download className="w-3.5 h-3.5" />
+                                </button>
+                                <button type="button" onClick={() => openVersionsModal(doc)} className="p-1.5 rounded-lg bg-slate-800 hover:bg-sky-600 text-white" title="Historique des versions">
+                                  <History className="w-3.5 h-3.5" />
+                                </button>
+                                <label className="p-1.5 rounded-lg bg-slate-800 hover:bg-amber-600 text-white cursor-pointer" title="Déposer une nouvelle version">
+                                  <Layers className="w-3.5 h-3.5" />
+                                  <input type="file" className="hidden" onChange={(e) => handleUploadNewVersion(doc, e)} />
+                                </label>
+                                <button type="button" onClick={() => { setShareDoc(doc); setShareLinkResult(''); }} className="p-1.5 rounded-lg bg-slate-800 hover:bg-indigo-600 text-white" title="Partager">
+                                  <Share2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === 'users' && (
+            <div className="grid lg:grid-cols-12 gap-6">
+              <div className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+                <h2 className="text-sm font-extrabold text-white">Collaborateurs & droits d’accès</h2>
+                <div className="divide-y divide-slate-800 text-xs">
+                  {users.length === 0 ? (
+                    <p className="text-slate-500 py-6 text-center">Connectez-vous en tant que DG ou Responsable d’entité pour gérer les collaborateurs.</p>
+                  ) : (
+                    users.map((u) => (
+                      <div key={u.id} className="py-3 flex items-center justify-between gap-3">
+                        <div>
+                          <div className="font-bold text-white">{u.full_name}</div>
+                          <div className="text-slate-400">{u.email}</div>
+                        </div>
+                        <div className="text-right">
+                          <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-bold text-[10px]">{u.role}</span>
+                          <div className="text-[11px] text-slate-400 mt-0.5">{u.entity_id}</div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+                <h3 className="text-sm font-extrabold text-white">Ajouter un collaborateur</h3>
+                <form onSubmit={handleCreateUser} className="space-y-3 text-xs">
+                  <input type="text" required placeholder="Nom complet" value={newUserForm.fullName} onChange={(e) => setNewUserForm((p) => ({ ...p, fullName: e.target.value }))} className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white" />
+                  <input type="email" required placeholder="Email professionnel" value={newUserForm.email} onChange={(e) => setNewUserForm((p) => ({ ...p, email: e.target.value }))} className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white" />
+                  <input type="password" required minLength={8} placeholder="Mot de passe initial (8 car. min)" value={newUserForm.password} onChange={(e) => setNewUserForm((p) => ({ ...p, password: e.target.value }))} className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white" />
+                  <div className="grid grid-cols-2 gap-2">
+                    <select value={newUserForm.role} onChange={(e) => setNewUserForm((p) => ({ ...p, role: e.target.value as GedRole }))} className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white">
+                      <option value="COLLABORATOR">Collaborateur</option>
+                      <option value="ENTITY_ADMIN">Responsable entité</option>
+                      <option value="AUDITOR">Lecteur / Audit</option>
+                      {sessionUser.role === 'DG' && <option value="DG">Direction Générale</option>}
+                    </select>
+                    <select value={newUserForm.entityId} onChange={(e) => setNewUserForm((p) => ({ ...p, entityId: e.target.value }))} className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white">
+                      {entities.map((ent) => <option key={ent.id} value={ent.id}>{ent.name}</option>)}
+                    </select>
+                  </div>
+                  <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">
+                    Créer l’accès collaborateur
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {tab === 'notifications' && (
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+              <h2 className="text-sm font-extrabold text-white">Alertes & notifications GED</h2>
+              {notifications.length === 0 ? (
+                <p className="text-xs text-slate-500 py-8 text-center">Aucune alerte pour le moment.</p>
+              ) : (
+                <div className="divide-y divide-slate-800 text-xs">
+                  {notifications.map((n) => (
+                    <div key={n.id} className="py-3 flex items-start justify-between gap-3">
+                      <div>
+                        <div className="font-bold text-white">{n.title}</div>
+                        <div className="text-slate-400 mt-0.5">{n.body}</div>
+                      </div>
+                      <span className="text-[10px] font-mono text-slate-500">{String(n.created_at).slice(0, 10)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {tab === 'audit' && (
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+              <h2 className="text-sm font-extrabold text-white">Journal d’audit immuable (CDP Sénégal / OHADA)</h2>
+              <div className="divide-y divide-slate-800 text-xs">
+                {auditLogs.length === 0 ? (
+                  <p className="text-slate-500 py-8 text-center">Aucune entrée d’audit enregistrée pour cette entité.</p>
+                ) : (
+                  auditLogs.map((l) => (
+                    <div key={l.id} className="py-2.5 flex items-center justify-between gap-3">
+                      <div>
+                        <span className="px-2 py-0.5 rounded bg-slate-800 font-mono text-emerald-300 font-bold mr-2">{l.action}</span>
+                        <span className="text-slate-300">{l.actor_email || 'Système'}</span>
+                      </div>
+                      <span className="text-[11px] font-mono text-slate-500">{new Date(l.created_at).toLocaleString('fr-FR')}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* Modal Versions */}
+      {versionsDoc && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-white text-sm">Versions · {versionsDoc.title}</h3>
+              <button type="button" onClick={() => setVersionsDoc(null)} className="text-slate-400 hover:text-white text-lg">&times;</button>
+            </div>
+            <div className="divide-y divide-slate-800 text-xs max-h-64 overflow-y-auto">
+              {versionsList.map((v) => (
+                <div key={v.id} className="py-2.5 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-bold text-sky-300">Version v{v.version_number} · <span className="text-white font-normal">{v.original_name}</span></div>
+                    <div className="text-slate-400 text-[11px]">{v.change_note} · {v.uploaded_by_name || ''}</div>
+                  </div>
+                  <span className="font-mono text-slate-400">{formatBytesFr(v.size_bytes)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Partage */}
+      {shareDoc && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 text-xs">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-white text-sm">Partager · {shareDoc.title}</h3>
+              <button type="button" onClick={() => setShareDoc(null)} className="text-slate-400 hover:text-white text-lg">&times;</button>
+            </div>
+            <div className="space-y-2">
+              <label className="block text-slate-400 font-semibold">Partage interne vers une entité</label>
+              <select value={shareTargetEntity} onChange={(e) => setShareTargetEntity(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white">
+                {entities.map((ent) => <option key={ent.id} value={ent.id}>{ent.name}</option>)}
+              </select>
+              <button type="button" onClick={() => handleCreateShare(false)} className="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold">
+                Partager avec cette entité (72h)
+              </button>
+            </div>
+            <div className="pt-2 border-t border-slate-800 space-y-2">
+              <button type="button" onClick={() => handleCreateShare(true)} className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">
+                Générer un lien de téléchargement temporaire (72h)
+              </button>
+              {shareLinkResult && (
+                <div className="p-2.5 rounded-xl bg-slate-950 border border-emerald-700 text-emerald-300 font-mono break-all">
+                  {shareLinkResult}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
