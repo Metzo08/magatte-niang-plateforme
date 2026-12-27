@@ -8,6 +8,8 @@ import {
   EntityProfitabilityWorkspace,
   type CatalogSeedItem,
 } from '@/components/entity-admin/EntityProfitabilityWorkspace';
+import { EntityStorageQuotaCard } from '@/components/entity-admin/EntityStorageQuotaCard';
+import { P2mDailyCalcJournalView } from '@/components/p2m/admin/P2mSearchAndDailyPanel';
 import {
   LayoutDashboard,
   ClipboardList,
@@ -44,6 +46,7 @@ type TabKey =
   | 'quotes'
   | 'invoices'
   | 'expenses'
+  | 'daily'
   | 'payments'
   | 'clients'
   | 'sav'
@@ -161,6 +164,7 @@ export function LogistikAdminWorkspace({ onLogout }: { onLogout: () => void }) {
     { key: 'quotes', label: 'Devis Location (Séparés)', icon: FilePlus2, badge: quotes.length },
     { key: 'invoices', label: 'Factures Location', icon: Receipt, badge: invoices.length },
     { key: 'expenses', label: 'Charges & Exploitation', icon: Wallet },
+    { key: 'daily', label: 'Suivi journalier (calculs)', icon: Calculator },
     { key: 'needs', label: 'Expressions besoins', icon: ClipboardList, badge: openNeeds },
     { key: 'payments', label: 'Paiement en ligne', icon: CreditCard, badge: payments.length },
     { key: 'clients', label: 'Clients', icon: Users, badge: clients.length },
@@ -279,6 +283,8 @@ export function LogistikAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                   engins et suivi SAV.
                 </p>
               </div>
+
+              <EntityStorageQuotaCard entityId="sbs-logistik" />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
@@ -406,6 +412,11 @@ export function LogistikAdminWorkspace({ onLogout }: { onLogout: () => void }) {
               initialView="expenses"
               catalogItems={logistikCatalogItems}
               onSyncCatalogPrice={syncLogistikCatalogPrice}
+            />
+          ) : tab === 'daily' ? (
+            <P2mDailyCalcJournalView
+              storageKey="mn_sbs_logistik_daily_calc_rows_v1"
+              entityLabel="SB-S Logistik"
             />
           ) : tab === 'clients' ? (
             <UnifiedEntityCrudWorkspace entityId="sbs-logistik" initialTab="clients" />

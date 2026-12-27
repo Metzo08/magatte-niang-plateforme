@@ -136,13 +136,19 @@ interface DailyCalcRow {
   extraExpr: string;
 }
 
-export function P2mDailyCalcJournalView() {
-  const key = 'mn_p2m_daily_calc_rows_v1';
+export function P2mDailyCalcJournalView({
+  storageKey = 'mn_p2m_daily_calc_rows_v1',
+  entityLabel = 'P2M Showroom',
+}: {
+  storageKey?: string;
+  entityLabel?: string;
+} = {}) {
+  const key = storageKey;
   const [rows, setRows] = useState<DailyCalcRow[]>([
     {
       id: 'd-1',
       date: new Date().toISOString().slice(0, 10),
-      label: 'Vente carreaux 60x60 + colle',
+      label: entityLabel === 'P2M Showroom' ? 'Vente carreaux 60x60 + colle' : `Suivi journalier ${entityLabel}`,
       qtyExpr: '=25+5',
       unitPriceExpr: '6000',
       extraExpr: '=15000',

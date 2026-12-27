@@ -1,10 +1,19 @@
 'use client';
 
-import React from 'react';
-import { Calculator, Info } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Calculator, Info, ShoppingCart, Save } from 'lucide-react';
 import type { SbsErpComputedReport } from '@/lib/sbsErpCalc';
 import type { SbsProductItem } from '@/lib/sbsErpDefaults';
 import { fmtFCFA, fmtNum, fmtPct } from './sbsFormat';
+
+interface AdminCostOverride {
+  mode: 'production' | 'achat';
+  purchaseCostFCFA: number;
+  adminCostPriceFCFA: number;
+  operatingChargePerUnitFCFA: number;
+}
+
+const STORAGE_KEY = 'sbs_industrie_admin_cost_overrides_v1';
 
 export default function SbsPrixRevientTab({
   products,
@@ -15,8 +24,199 @@ export default function SbsPrixRevientTab({
   computed: SbsErpComputedReport;
   onApplyPriceToCatalog: (product: SbsProductItem, newPrice: number) => Promise<void>;
 }) {
+  const [overrides, setOverrides] = useState<Record<string, AdminCostOverride>>({});
+  const [globalOperatingCharges, setGlobalOperatingCharges] = useState<number>(0);
+  const [savedMsg, setSavedMsg] = useState('');
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.overrides) setOverrides(parsed.overrides);
+        if (typeof parsed?.globalOperatingCharges === 'number') {
+          setGlobalOperatingCharges(parsed.globalOperatingCharges);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const persist = (nextOverrides: Record<string, AdminCostOverride>, nextCharges = globalOperatingCharges) => {
+    setOverrides(nextOverrides);
+    setGlobalOperatingCharges(nextCharges);
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ overrides: nextOverrides, globalOperatingCharges: nextCharges })
+      );
+      setSavedMsg('Coûts de revient et marges enregistrés.');
+      setTimeout(() => setSavedMsg(''), 3000);
+    } catch {
+      // ignore
+    }
+  };
+
+  const updateOverride = (code: string, patch: Partial<AdminCostOverride>, fallbackCost: number) => {
+    const cur = overrides[code] || {
+      mode: 'production' as const,
+      purchaseCostFCFA: 0,
+      adminCostPriceFCFA: Math.round(fallbackCost),
+      operatingChargePerUnitFCFA: 0,
+    };
+    const next: AdminCostOverride = { ...cur, ...patch };
+    // Si l'article est acheté (ex : achat de briques/hourdis/pavés), le coût d'achat devient automatiquement le coût de revient
+    if (patch.purchaseCostFCFA !== undefined && patch.purchaseCostFCFA > 0) {
+      next.mode = 'achat';
+      next.adminCostPriceFCFA = patch.purchaseCostFCFA;
+    } else if (next.mode === 'achat' && next.purchaseCostFCFA > 0) {
+      next.adminCostPriceFCFA = next.purchaseCostFCFA;
+    }
+    persist({ ...overrides, [code]: next });
+  };
+
+  const summaryRows = computed.costRows.map((c) => {
+    const prod = products.find((p) => p.id === c.productId);
+    const ov = overrides[c.code];
+    const effectiveCost =
+      ov && ov.mode === 'achat' && ov.purchaseCostFCFA > 0
+        ? ov.purchaseCostFCFA
+        : ov && ov.adminCostPriceFCFA > 0
+        ? ov.adminCostPriceFCFA
+        : c.totalCostPricePerUnit;
+    const sellingPrice = Number(prod?.sellingPriceFCFA) || Math.round(c.suggestedPrice35);
+    const grossMarginUnit = sellingPrice - effectiveCost;
+    const opChargeUnit = ov?.operatingChargePerUnitFCFA || 0;
+    const netMarginUnit = grossMarginUnit - opChargeUnit;
+    const marginRate = sellingPrice > 0 ? (grossMarginUnit / sellingPrice) * 100 : 0;
+    return { c, prod, ov, effectiveCost, sellingPrice, grossMarginUnit, opChargeUnit, netMarginUnit, marginRate };
+  });
+
+  const avgMarginRate = summaryRows.length
+    ? summaryRows.reduce((s, r) => s + r.marginRate, 0) / summaryRows.length
+    : 0;
+
   return (
     <div className="space-y-5">
+      {/* Saisie Admin : Coût d'achat / Prix de revient, Marge brute & Charges d'exploitation */}
+      <div className="bg-white dark:bg-brand-800 border border-neutral-200 dark:border-brand-700 rounded-l p-5 space-y-4 shadow-elev-1">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-title font-bold text-lg text-brand-900 dark:text-white flex items-center gap-2">
+              <ShoppingCart className="w-5 h-5 text-accent-500" />
+              Saisie Admin · Coût de revient, Achat de briques, Marge brute &amp; Charges d&apos;exploitation
+            </h2>
+            <p className="text-xs text-neutral-600 dark:text-neutral-300 mt-0.5">
+              L&apos;admin saisit directement le prix de revient ou le <strong>coût d&apos;achat</strong> (ex : achat de briques, hourdis ou pavés : le coût d&apos;achat devient automatiquement le coût de revient unitaire).
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="text-xs">
+              <label className="block text-[10px] font-bold uppercase text-neutral-500">Charges d&apos;exploitation mensuelles (FCFA)</label>
+              <input
+                type="number"
+                value={globalOperatingCharges}
+                onChange={(e) => persist(overrides, Number(e.target.value) || 0)}
+                className="w-40 px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-brand-700 bg-amber-50/70 dark:bg-brand-950 font-mono text-right font-bold"
+              />
+            </div>
+            {savedMsg && (
+              <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-bold">
+                <Save className="w-3.5 h-3.5" /> {savedMsg}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-3.5">
+            <div className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Taux de marge brute moyen</div>
+            <div className="text-xl font-extrabold text-emerald-800 dark:text-emerald-200 font-mono mt-0.5">{avgMarginRate.toFixed(1)} %</div>
+          </div>
+          <div className="rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 p-3.5">
+            <div className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">Charges d&apos;exploitation saisies</div>
+            <div className="text-xl font-extrabold text-amber-800 dark:text-amber-200 font-mono mt-0.5">{fmtFCFA(globalOperatingCharges)}</div>
+          </div>
+          <div className="rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 p-3.5">
+            <div className="text-[10px] font-bold uppercase text-sky-700 dark:text-sky-300">Articles en mode achat direct</div>
+            <div className="text-xl font-extrabold text-sky-800 dark:text-sky-200 font-mono mt-0.5">
+              {Object.values(overrides).filter((o) => o.mode === 'achat' && o.purchaseCostFCFA > 0).length} / {summaryRows.length}
+            </div>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto border border-neutral-200 dark:border-brand-700 rounded-xl">
+          <table className="w-full text-[11px]">
+            <thead className="bg-slate-900 text-white text-left">
+              <tr>
+                <th className="py-2.5 px-2.5">Article</th>
+                <th className="py-2.5 px-2">Origine</th>
+                <th className="py-2.5 px-2 text-right">Coût d&apos;achat unitaire</th>
+                <th className="py-2.5 px-2 text-right">Prix de revient retenu</th>
+                <th className="py-2.5 px-2 text-right">Prix de vente</th>
+                <th className="py-2.5 px-2 text-right">Marge brute / u</th>
+                <th className="py-2.5 px-2 text-right">Charges expl. / u</th>
+                <th className="py-2.5 px-2 text-right">Marge nette / u</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-neutral-100 dark:divide-brand-700">
+              {summaryRows.map(({ c, ov, effectiveCost, sellingPrice, grossMarginUnit, opChargeUnit, netMarginUnit, marginRate }) => (
+                <tr key={`ov-${c.code}`} className="hover:bg-neutral-50 dark:hover:bg-brand-900/40">
+                  <td className="py-2 px-2.5 font-semibold whitespace-nowrap">{c.code} · {c.name}</td>
+                  <td className="py-2 px-2">
+                    <select
+                      value={ov?.mode || 'production'}
+                      onChange={(e) => updateOverride(c.code, { mode: e.target.value as 'production' | 'achat' }, c.totalCostPricePerUnit)}
+                      className="px-2 py-1 rounded border border-neutral-300 dark:border-brand-700 bg-white dark:bg-brand-950 text-[11px] font-semibold"
+                    >
+                      <option value="production">Production usine</option>
+                      <option value="achat">Achat externe (coût = achat)</option>
+                    </select>
+                  </td>
+                  <td className="py-2 px-2 text-right">
+                    <input
+                      type="number"
+                      min={0}
+                      placeholder="Ex: 350"
+                      value={ov?.purchaseCostFCFA || ''}
+                      onChange={(e) => updateOverride(c.code, { purchaseCostFCFA: Number(e.target.value) || 0 }, c.totalCostPricePerUnit)}
+                      className="w-24 px-2 py-1 text-right rounded border border-sky-300 dark:border-brand-700 bg-sky-50/70 dark:bg-brand-950 font-mono"
+                    />
+                  </td>
+                  <td className="py-2 px-2 text-right">
+                    <input
+                      type="number"
+                      min={0}
+                      value={Math.round(effectiveCost)}
+                      onChange={(e) => updateOverride(c.code, { adminCostPriceFCFA: Number(e.target.value) || 0, mode: 'production' }, c.totalCostPricePerUnit)}
+                      className="w-24 px-2 py-1 text-right rounded border border-emerald-300 dark:border-brand-700 bg-emerald-50/70 dark:bg-brand-950 font-mono font-bold"
+                    />
+                  </td>
+                  <td className="py-2 px-2 text-right font-mono font-bold">{fmtFCFA(sellingPrice)}</td>
+                  <td className={`py-2 px-2 text-right font-mono font-bold ${grossMarginUnit >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600'}`}>
+                    {fmtFCFA(grossMarginUnit)} <span className="text-[10px] opacity-75">({marginRate.toFixed(0)}%)</span>
+                  </td>
+                  <td className="py-2 px-2 text-right">
+                    <input
+                      type="number"
+                      min={0}
+                      value={opChargeUnit || ''}
+                      placeholder="0"
+                      onChange={(e) => updateOverride(c.code, { operatingChargePerUnitFCFA: Number(e.target.value) || 0 }, c.totalCostPricePerUnit)}
+                      className="w-20 px-2 py-1 text-right rounded border border-amber-300 dark:border-brand-700 bg-amber-50/70 dark:bg-brand-950 font-mono"
+                    />
+                  </td>
+                  <td className={`py-2 px-2 text-right font-mono font-extrabold ${netMarginUnit >= 0 ? 'text-brand-900 dark:text-white' : 'text-rose-600'}`}>
+                    {fmtFCFA(netMarginUnit)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <div className="bg-white dark:bg-brand-800 border border-neutral-200 dark:border-brand-700 rounded-l p-5 space-y-2">
         <h2 className="font-title font-bold text-lg text-brand-900 dark:text-white flex items-center gap-2">
           <Calculator className="w-5 h-5 text-accent-500" />
