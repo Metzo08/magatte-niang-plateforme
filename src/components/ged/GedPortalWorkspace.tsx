@@ -23,6 +23,7 @@ import {
   AlertTriangle,
   Lock,
   ArrowLeft,
+  Smartphone,
 } from 'lucide-react';
 import {
   DEFAULT_GED_API_URL,
@@ -76,7 +77,7 @@ export function GedPortalWorkspace() {
 
   // Data
   const [entities, setEntities] = useState<GedEntitySummary[]>(DEMO_ENTITIES);
-  const [storageProvider, setStorageProvider] = useState('Hetzner Storage Box BX21 · 5 To');
+  const [storageProvider, setStorageProvider] = useState('Hetzner Storage Box BX21');
   const [folders, setFolders] = useState<GedFolder[]>([]);
   const [documents, setDocuments] = useState<GedDocument[]>([]);
   const [users, setUsers] = useState<Array<{ id: string; email: string; full_name: string; role: GedRole; entity_id: string; is_active: boolean }>>([]);
@@ -94,6 +95,8 @@ export function GedPortalWorkspace() {
   const [shareDoc, setShareDoc] = useState<GedDocument | null>(null);
   const [shareTargetEntity, setShareTargetEntity] = useState('sbs-group');
   const [shareLinkResult, setShareLinkResult] = useState('');
+  const [showMobileModal, setShowMobileModal] = useState(false);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
   const [newUserForm, setNewUserForm] = useState({
     email: '',
     fullName: '',
@@ -114,7 +117,23 @@ export function GedPortalWorkspace() {
       setSessionUser(stored.user);
       if (stored.user.entityId) setSelectedEntity(stored.user.entityId);
     }
+    const handleBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
   }, []);
+
+  const handleInstallMobileApp = async () => {
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      setDeferredInstallPrompt(null);
+      return;
+    }
+    setShowMobileModal(true);
+  };
 
   const loadAll = useCallback(async () => {
     if (!sessionUser || demoMode) return;
@@ -199,7 +218,7 @@ export function GedPortalWorkspace() {
     setSessionUser({
       id: 'demo-dg',
       email: 'dg@magatteniang-expert.sn',
-      fullName: 'Magatte NIANG (Aperçu GED · 5 To)',
+      fullName: 'Magatte NIANG (Aperçu GED)',
       role: 'DG',
       entityId: null,
     });
@@ -451,7 +470,7 @@ export function GedPortalWorkspace() {
             </div>
             <h1 className="text-xl font-extrabold text-white">GED Écosystème Magatte Niang</h1>
             <p className="text-xs text-slate-400">
-              Plateforme documentaire mutualisée · 5 To (Hetzner BX21) · 7 espaces cloisonnés
+              Plateforme documentaire mutualisée · 7 espaces cloisonnés · Écosystème Magatte Niang
             </p>
           </div>
 
@@ -530,7 +549,7 @@ export function GedPortalWorkspace() {
           </div>
           <div>
             <div className="text-sm font-extrabold text-white flex items-center gap-2">
-              GED Écosystème Magatte Niang · 5 To
+              GED Écosystème Magatte Niang
               {demoMode && (
                 <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold">
                   Mode aperçu
@@ -544,6 +563,13 @@ export function GedPortalWorkspace() {
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleInstallMobileApp}
+            className="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-xs font-bold text-emerald-300 inline-flex items-center gap-1.5"
+          >
+            <Smartphone className="w-3.5 h-3.5" /> App Mobile
+          </button>
           <button
             type="button"
             onClick={loadAll}
@@ -571,12 +597,55 @@ export function GedPortalWorkspace() {
         </div>
       )}
 
+      {showMobileModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-slate-900 border border-slate-700 rounded-2xl p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+                <Smartphone className="w-4 h-4 text-emerald-400" /> Installer l’Application Mobile GED
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowMobileModal(false)}
+                className="text-xs text-slate-400 hover:text-white"
+              >
+                Fermer
+              </button>
+            </div>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Installez la GED directement sur l’écran d’accueil de votre téléphone pour accéder aux 7 entités, consulter et téléverser vos fichiers/photos en plein écran :
+            </p>
+            <div className="space-y-2.5 text-xs">
+              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                <div className="font-bold text-emerald-400 mb-1">Android (Chrome)</div>
+                <p className="text-slate-300">
+                  Ouvrez <strong>magatteniang-expert.sn/ged</strong> dans Chrome → menu <strong>⋮</strong> en haut à droite → <strong>Installer l’application</strong> ou <strong>Ajouter à l’écran d’accueil</strong>.
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                <div className="font-bold text-sky-400 mb-1">iPhone / iPad (Safari)</div>
+                <p className="text-slate-300">
+                  Ouvrez <strong>magatteniang-expert.sn/ged</strong> dans Safari → bouton <strong>Partager</strong> (carré avec flèche) → <strong>Sur l’écran d’accueil</strong>.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowMobileModal(false)}
+              className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
+            >
+              Compris
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="flex-1 flex flex-col lg:flex-row">
         {/* Barre latérale */}
         <aside className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-slate-800 bg-slate-900/60 p-3 space-y-4">
           <div className="flex lg:flex-col gap-1.5 overflow-x-auto">
             {[
-              { id: 'dashboard' as GedTab, label: 'Tableau de bord (5 To)', icon: HardDrive },
+              { id: 'dashboard' as GedTab, label: 'Tableau de bord', icon: HardDrive },
               { id: 'documents' as GedTab, label: 'Documents & Dossiers', icon: FolderOpen },
               { id: 'users' as GedTab, label: 'Collaborateurs & Droits', icon: Users },
               { id: 'notifications' as GedTab, label: `Alertes (${unreadNotifs})`, icon: Bell },
@@ -618,7 +687,7 @@ export function GedPortalWorkspace() {
               >
                 <span className="truncate">{ent.name}</span>
                 <span className="text-[10px] font-mono opacity-80 shrink-0 ml-1">
-                  {ent.id === 'serma-btp' ? '2 To' : '500 Go'}
+                  {formatBytesFr(ent.quotaBytes)}
                 </span>
               </button>
             ))}
@@ -632,13 +701,13 @@ export function GedPortalWorkspace() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
                   <div className="text-[11px] font-mono text-slate-400">STOCKAGE MUTUALISÉ</div>
-                  <div className="text-2xl font-extrabold text-emerald-400 mt-1">5 To (Hetzner BX21)</div>
+                  <div className="text-2xl font-extrabold text-emerald-400 mt-1">{formatBytesFr(totalQuotaBytes)} alloués</div>
                   <div className="text-xs text-slate-400 mt-1">Utilisé : {formatBytesFr(totalUsedBytes)} / {formatBytesFr(totalQuotaBytes)}</div>
                 </div>
                 <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
                   <div className="text-[11px] font-mono text-slate-400">ESPACES CLOISONNÉS</div>
                   <div className="text-2xl font-extrabold text-white mt-1">{entities.length} entités</div>
-                  <div className="text-xs text-slate-400 mt-1">SERMA BTP 2 To (40%) · 6 entités × 500 Go</div>
+                  <div className="text-xs text-slate-400 mt-1">Quotas dédiés par entité · Direction Générale</div>
                 </div>
                 <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
                   <div className="text-[11px] font-mono text-slate-400">SÉCURITÉ & AUDIT</div>
@@ -656,7 +725,7 @@ export function GedPortalWorkspace() {
                         <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-2">{ent.description}</p>
                       </div>
                       <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[11px] font-mono font-bold shrink-0">
-                        {ent.id === 'serma-btp' ? '2 To' : '500 Go'}
+                        {formatBytesFr(ent.quotaBytes)}
                       </span>
                     </div>
                     <div className="space-y-1">
