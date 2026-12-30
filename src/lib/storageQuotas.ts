@@ -18,7 +18,7 @@ export interface EntityStorageQuota {
 }
 
 export const ECOSYSTEM_TOTAL_STORAGE_GB = 5000; // 5 To (2 000 Go SERMA + 6 x 500 Go)
-export const STORAGE_PROVIDER_LABEL = 'Hetzner Storage Box BX21 · 5 To';
+export const STORAGE_PROVIDER_LABEL = 'Stockage Cloud Sécurisé';
 
 export const ENTITY_STORAGE_QUOTAS: Record<string, EntityStorageQuota> = {
   'serma-btp': {
@@ -95,7 +95,7 @@ export function getEntityStorageQuota(entityId: string): EntityStorageQuota {
       quotaGB: 500,
       quotaLabel: '500 Go',
       sharePct: 10,
-      purpose: 'Espace documentaire cloisonné sur Hetzner BX21 (5 To mutualisés)',
+      purpose: 'Espace documentaire cloisonné et sécurisé',
     }
   );
 }

@@ -77,7 +77,7 @@ export function GedPortalWorkspace() {
 
   // Data
   const [entities, setEntities] = useState<GedEntitySummary[]>(DEMO_ENTITIES);
-  const [storageProvider, setStorageProvider] = useState('Hetzner Storage Box BX21');
+  const [storageProvider, setStorageProvider] = useState('Stockage Cloud Sécurisé');
   const [folders, setFolders] = useState<GedFolder[]>([]);
   const [documents, setDocuments] = useState<GedDocument[]>([]);
   const [users, setUsers] = useState<Array<{ id: string; email: string; full_name: string; role: GedRole; entity_id: string; is_active: boolean }>>([]);
@@ -153,7 +153,9 @@ export function GedPortalWorkspace() {
       if (entRes.ok) {
         const ej = await entRes.json();
         if (Array.isArray(ej.entities)) setEntities(ej.entities);
-        if (ej.storageProvider) setStorageProvider(ej.storageProvider);
+        if (ej.storageProvider && !/hetzner|bx21/i.test(String(ej.storageProvider))) {
+          setStorageProvider(ej.storageProvider);
+        }
       }
       if (foldRes.ok) {
         const fj = await foldRes.json();
@@ -322,7 +324,7 @@ export function GedPortalWorkspace() {
           ...prev,
         ]);
         setUploadTitle('');
-        notify(`« ${file.name} » ajouté (mode aperçu). Connectez le VPS Hetzner pour le stockage 5 To réel.`);
+        notify(`« ${file.name} » ajouté (mode aperçu). Connectez le serveur GED pour le stockage réel.`);
         return;
       }
 
@@ -387,7 +389,7 @@ export function GedPortalWorkspace() {
 
   const handleDownload = async (doc: GedDocument) => {
     if (demoMode) {
-      notify('Téléchargement réel actif dès connexion au backend NestJS + Hetzner BX21.');
+      notify('Téléchargement réel actif dès connexion au serveur GED.');
       return;
     }
     const res = await gedFetch(`/api/documents/${doc.id}/download`);
@@ -528,7 +530,7 @@ export function GedPortalWorkspace() {
               onClick={enterPreviewMode}
               className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-bold transition"
             >
-              Ouvrir en mode aperçu (avant achat VPS / Hetzner)
+              Ouvrir en mode aperçu
             </button>
             <Link href="/" className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white">
               <ArrowLeft className="w-3.5 h-3.5" /> Retour au portail Magatte Niang
@@ -712,7 +714,7 @@ export function GedPortalWorkspace() {
                 <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
                   <div className="text-[11px] font-mono text-slate-400">SÉCURITÉ & AUDIT</div>
                   <div className="text-2xl font-extrabold text-sky-400 mt-1">JWT + SFTP Isolé</div>
-                  <div className="text-xs text-slate-400 mt-1">Magic bytes · Versions · 20 snapshots Hetzner</div>
+                  <div className="text-xs text-slate-400 mt-1">Magic bytes · Versions · Sauvegardes chiffrées</div>
                 </div>
               </div>
 
@@ -798,7 +800,7 @@ export function GedPortalWorkspace() {
                   </select>
                   <label className="md:col-span-2 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer transition">
                     <Upload className="w-4 h-4" />
-                    {uploading ? 'Téléversement vers Hetzner BX21…' : 'Déposer un fichier (PDF, Word, Excel, DWG, Photo)'}
+                    {uploading ? 'Téléversement sécurisé…' : 'Déposer un fichier (PDF, Word, Excel, DWG, Photo)'}
                     <input type="file" className="hidden" onChange={handleFileUpload} />
                   </label>
                 </div>

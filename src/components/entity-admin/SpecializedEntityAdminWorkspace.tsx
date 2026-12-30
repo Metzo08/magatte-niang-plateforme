@@ -354,7 +354,7 @@ export function SpecializedEntityAdminWorkspace({
           </div>
         </div>
 
-        {/* Quota Stockage Cloud R2 dédié (5 To écosystème dont 2 To SERMA BTP) */}
+        {/* Quota Stockage Cloud sécurisé dédié par entité */}
         <EntityStorageQuotaCard entityId={entityId} />
 
         {/* Archivage DAO / Devis par dossier & Offre technique/financière PDF/Word/Excel pour SB-S GROUP */}

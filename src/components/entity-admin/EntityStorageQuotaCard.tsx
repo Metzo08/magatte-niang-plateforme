@@ -36,7 +36,7 @@ export function EntityStorageQuotaCard({
               Espace GED · {quota.label}
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Quota réservé : <strong className="text-slate-800 dark:text-slate-200">{quota.quotaLabel}</strong> sur 5 To mutualisés ({quota.sharePct} %)
+              Quota réservé : <strong className="text-slate-800 dark:text-slate-200">{quota.quotaLabel}</strong>
             </p>
           </div>
         </div>
