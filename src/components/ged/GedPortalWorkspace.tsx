@@ -213,6 +213,7 @@ export function GedPortalWorkspace() {
   const [uploadTitle, setUploadTitle] = useState('');
   const [uploadCategory, setUploadCategory] = useState('DAO / Devis');
   const [uploading, setUploading] = useState(false);
+  const [folderProgress, setFolderProgress] = useState('');
   const [versionsDoc, setVersionsDoc] = useState<GedDocument | null>(null);
   const [versionsList, setVersionsList] = useState<GedDocumentVersion[]>([]);
   const [shareDoc, setShareDoc] = useState<GedDocument | null>(null);
@@ -419,6 +420,76 @@ export function GedPortalWorkspace() {
       loadAll();
     } else {
       notify('Impossible de créer le dossier.', true);
+    }
+  };
+
+  const handleFolderUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawFiles = Array.from(e.target.files || []);
+    e.target.value = '';
+    const files = rawFiles.filter(
+      (f) => f.size > 0 && !/^(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(f.name) && !f.name.startsWith('~$')
+    );
+    if (files.length === 0) {
+      notify('Aucun fichier valide trouvé dans ce dossier.', true);
+      return;
+    }
+
+    const firstRel = (files[0] as File & { webkitRelativePath?: string }).webkitRelativePath || '';
+    const rootFolderName = (firstRel.split('/')[0] || '').trim() || `Dossier_${new Date().toISOString().slice(0, 10)}`;
+    const curVis = ENTITY_VISUALS[selectedEntity] || DEFAULT_ENTITY_VISUAL;
+    const categoryToUse = curVis.categories.includes(uploadCategory) ? uploadCategory : curVis.categories[0];
+
+    setUploading(true);
+    setFolderProgress(`Création du dossier « ${rootFolderName} »…`);
+    try {
+      let targetFolderId = folders.find((f) => f.name.toLowerCase() === rootFolderName.toLowerCase())?.id || '';
+      if (!targetFolderId) {
+        const fRes = await gedFetch('/api/folders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entityId: selectedEntity, name: rootFolderName }),
+        });
+        if (fRes.ok) {
+          const fj = await fRes.json();
+          targetFolderId = fj?.folder?.id || fj?.id || '';
+        }
+      }
+
+      let okCount = 0;
+      let failCount = 0;
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        setFolderProgress(`Dossier « ${rootFolderName} » : ${i + 1} / ${files.length} fichiers…`);
+        const relPath = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('entityId', selectedEntity);
+        if (targetFolderId) fd.append('folderId', targetFolderId);
+        fd.append('title', file.name);
+        fd.append('description', relPath !== file.name ? `Import dossier : ${relPath}` : `Import dossier : ${rootFolderName}`);
+        fd.append('category', categoryToUse);
+
+        try {
+          const res = await gedFetch('/api/documents', { method: 'POST', body: fd });
+          if (res.ok) okCount++;
+          else failCount++;
+        } catch {
+          failCount++;
+        }
+      }
+
+      if (targetFolderId) setSelectedFolder(targetFolderId);
+      await loadAll();
+      if (failCount === 0) {
+        notify(`Dossier « ${rootFolderName} » déposé : ${okCount} fichier(s) enregistré(s) !`);
+      } else {
+        notify(`Dossier « ${rootFolderName} » : ${okCount} enregistré(s), ${failCount} ignoré(s) (format ou taille).`, okCount === 0);
+      }
+    } catch {
+      notify('Erreur réseau lors du dépôt du dossier.', true);
+    } finally {
+      setUploading(false);
+      setFolderProgress('');
     }
   };
 
@@ -1000,11 +1071,25 @@ export function GedPortalWorkspace() {
                         <option key={cat} value={cat}>{cat}</option>
                       ))}
                     </select>
-                    <label className={`md:col-span-2 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-white text-xs font-bold cursor-pointer transition shadow-md ${curVis.btn}`}>
-                      <Upload className="w-4 h-4" />
-                      {uploading ? 'Téléversement sécurisé…' : 'Déposer un fichier (PDF, Word, Excel, DWG, Photo)'}
-                      <input type="file" className="hidden" onChange={handleFileUpload} />
-                    </label>
+                    <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <label className={`inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-white text-xs font-bold cursor-pointer transition shadow-md ${curVis.btn}`}>
+                        <Upload className="w-4 h-4 shrink-0" />
+                        <span className="truncate">{uploading && !folderProgress ? 'Téléversement…' : 'Déposer un fichier'}</span>
+                        <input type="file" className="hidden" disabled={uploading} onChange={handleFileUpload} />
+                      </label>
+                      <label className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-950/90 hover:bg-slate-800 border border-white/25 text-white text-xs font-bold cursor-pointer transition shadow-md">
+                        <FolderOpen className="w-4 h-4 shrink-0 text-emerald-400" />
+                        <span className="truncate">{folderProgress || 'Déposer un dossier complet'}</span>
+                        <input
+                          type="file"
+                          className="hidden"
+                          multiple
+                          disabled={uploading}
+                          onChange={handleFolderUpload}
+                          {...({ webkitdirectory: '', directory: '' } as Record<string, string>)}
+                        />
+                      </label>
+                    </div>
                   </div>
 
                   {/* Dossiers */}
