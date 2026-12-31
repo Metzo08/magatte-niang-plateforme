@@ -59,73 +59,125 @@ const DEMO_ENTITIES: GedEntitySummary[] = Object.values(ENTITY_STORAGE_QUOTAS).m
 
 const ENTITY_VISUALS: Record<
   string,
-  { image: string; badge: string; accent: string; dot: string; bar: string; border: string }
+  {
+    image: string;
+    bannerBg: string;
+    badge: string;
+    tagline: string;
+    accent: string;
+    dot: string;
+    bar: string;
+    btn: string;
+    pillActive: string;
+    border: string;
+    categories: string[];
+  }
 > = {
   'serma-btp': {
     image: '/images/serma-btp.jpg',
+    bannerBg: '/images/hero-chantier.jpg',
     badge: 'BTP & Charpente',
+    tagline: 'Bureau d’études, charpente métallique, maquettes BIM/3D, plans DWG/IFC et archives chantiers.',
     accent: 'from-rose-600 to-sky-500',
     dot: 'bg-rose-500',
     bar: 'bg-rose-500',
+    btn: 'bg-rose-600 hover:bg-rose-500',
+    pillActive: 'bg-rose-600 text-white',
     border: 'border-rose-500/35 hover:border-rose-400/70',
+    categories: ['Plans DWG / BIM', 'Notes de calcul Eurocodes', 'DAO / Devis', 'Photos chantier', 'PV réception', 'Contrats & Administratif'],
   },
   pgt: {
     image: '/images/pgt.jpg',
+    bannerBg: '/images/port-conteneurs.jpg',
     badge: 'Direction & Transit',
+    tagline: 'Sourcing international (Dubaï / Dakar), dossiers transit, gouvernance et archives Direction Générale.',
     accent: 'from-blue-500 to-cyan-400',
     dot: 'bg-blue-400',
     bar: 'bg-blue-400',
+    btn: 'bg-blue-600 hover:bg-blue-500',
+    pillActive: 'bg-blue-600 text-white',
     border: 'border-blue-500/35 hover:border-blue-400/70',
+    categories: ['Dossiers transit & import', 'Gouvernance Direction', 'Contrats stratégiques', 'Factures internationales', 'Archives DG'],
   },
   'sbs-group': {
     image: '/images/sbs-group.jpg',
+    bannerBg: '/images/architecture-moderne.jpg',
     badge: 'Holding & Marchés',
+    tagline: 'Archivage DAO, offres techniques & financières (PDF, Word, Excel), marchés BTP et conventions groupe.',
     accent: 'from-emerald-500 to-teal-400',
     dot: 'bg-emerald-400',
     bar: 'bg-emerald-400',
+    btn: 'bg-emerald-600 hover:bg-emerald-500',
+    pillActive: 'bg-emerald-600 text-white',
     border: 'border-emerald-500/35 hover:border-emerald-400/70',
+    categories: ['DAO / Appels d’offres', 'Offres techniques', 'Offres financières', 'Devis & Factures', 'Marchés BTP', 'RH / Administratif'],
   },
   'sbs-labo': {
     image: '/images/sbs-labo.png',
+    bannerBg: '/images/illustrations/bg-laboratoire-geotechnique.jpg',
     badge: 'Géotechnique C2/A3',
+    tagline: 'PV géotechniques agréés C2/A3, essais d’écrasement béton, rapports de carottages et certificats qualité.',
     accent: 'from-teal-500 to-cyan-400',
     dot: 'bg-teal-400',
     bar: 'bg-teal-400',
+    btn: 'bg-teal-600 hover:bg-teal-500',
+    pillActive: 'bg-teal-600 text-white',
     border: 'border-teal-500/35 hover:border-teal-400/70',
+    categories: ['PV Géotechniques C2/A3', 'Essais béton (Écrasement)', 'Rapports carottages', 'Certificats labo', 'Devis / Factures'],
   },
   p2m: {
     image: '/images/p2m.jpg',
+    bannerBg: '/images/p2m-blocks/bloc-carrelage.jpg',
     badge: 'Showroom Matériaux',
+    tagline: 'Showroom carrelage & sanitaires, devis & factures clients, bons de sortie et suivi journalier.',
     accent: 'from-amber-500 to-yellow-400',
     dot: 'bg-amber-400',
     bar: 'bg-amber-400',
+    btn: 'bg-amber-600 hover:bg-amber-500',
+    pillActive: 'bg-amber-600 text-white',
     border: 'border-amber-500/35 hover:border-amber-400/70',
+    categories: ['Factures clients', 'Devis showroom', 'Bons de sortie', 'Catalogues matériaux', 'Suivi journalier'],
   },
   'sbs-industries': {
     image: '/images/sbs-industries.png',
+    bannerBg: '/images/beton-prefabrique.jpg',
     badge: 'Préfabrication Béton',
+    tagline: 'Production usine (briques, hourdis, pavés, BPE), factures, bons de sortie et suivi des stocks.',
     accent: 'from-orange-500 to-amber-400',
     dot: 'bg-orange-400',
     bar: 'bg-orange-400',
+    btn: 'bg-orange-600 hover:bg-orange-500',
+    pillActive: 'bg-orange-600 text-white',
     border: 'border-orange-500/35 hover:border-orange-400/70',
+    categories: ['Factures usine', 'Bons de sortie', 'Fiches production (Briques/Hourdis/Pavés)', 'Stocks & BPE', 'Devis'],
   },
   'sbs-logistik': {
     image: '/images/sbs-logistik.png',
+    bannerBg: '/images/entrepot-logistique.jpg',
     badge: 'Flotte & Engins',
+    tagline: 'Parc d’engins de terrassement & levage, contrats de location, fiches maintenance SAV et assurances.',
     accent: 'from-violet-500 to-indigo-400',
     dot: 'bg-violet-400',
     bar: 'bg-violet-400',
+    btn: 'bg-violet-600 hover:bg-violet-500',
+    pillActive: 'bg-violet-600 text-white',
     border: 'border-violet-500/35 hover:border-violet-400/70',
+    categories: ['Contrats location engins', 'Fiches maintenance & SAV', 'Bons de sortie flotte', 'Factures & Devis', 'Cartes grises / Assurances'],
   },
 };
 
 const DEFAULT_ENTITY_VISUAL = {
   image: '/images/hero-chantier.jpg',
+  bannerBg: '/images/hero-chantier.jpg',
   badge: 'Entité GED',
+  tagline: 'Dépôt sécurisé, classement par dossier, versions et partage.',
   accent: 'from-emerald-500 to-sky-500',
   dot: 'bg-emerald-400',
   bar: 'bg-emerald-500',
+  btn: 'bg-emerald-600 hover:bg-emerald-500',
+  pillActive: 'bg-emerald-600 text-white',
   border: 'border-slate-700 hover:border-emerald-400/60',
+  categories: ['DAO / Devis', 'Offre technique & financière', 'Facture / Bon de sortie', 'RH / Administratif'],
 };
 
 export function GedPortalWorkspace() {
@@ -870,92 +922,128 @@ export function GedPortalWorkspace() {
             </div>
           )}
 
-          {tab === 'documents' && (
+          {tab === 'documents' && (() => {
+            const curEnt = entities.find((e) => e.id === selectedEntity);
+            const curVis = ENTITY_VISUALS[selectedEntity] || DEFAULT_ENTITY_VISUAL;
+            const activeCategory = curVis.categories.includes(uploadCategory)
+              ? uploadCategory
+              : curVis.categories[0];
+            return (
             <div className="space-y-5">
-              {/* Barre d'actions dépôt + recherche */}
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-base font-extrabold text-white">
-                      Espace documentaire : {entities.find((e) => e.id === selectedEntity)?.name || selectedEntity}
-                    </h2>
-                    <p className="text-xs text-slate-400">Dépôt sécurisé (PDF, Word, Excel, BIM DWG/IFC, images), classement par dossier, versions et partage.</p>
+              {/* Bannière héroïque identitaire propre à chaque entité */}
+              <div className={`relative overflow-hidden rounded-2xl border bg-slate-900 shadow-xl ${curVis.border}`}>
+                <div
+                  className="absolute inset-0 bg-cover bg-center opacity-30"
+                  style={{ backgroundImage: `url(${curVis.bannerBg})` }}
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/85 to-slate-950/65" />
+                <div className={`relative z-10 h-1.5 w-full bg-gradient-to-r ${curVis.accent}`} />
+
+                <div className="relative z-10 p-5 sm:p-6 space-y-5">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="flex items-center gap-4 min-w-0">
+                      <div className="w-16 h-16 rounded-2xl overflow-hidden border border-white/15 bg-slate-950/80 shrink-0 shadow-lg">
+                        <img
+                          src={curVis.image}
+                          alt={curEnt?.name || selectedEntity}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-950/80 border border-white/15 text-[10px] font-bold uppercase tracking-wider text-slate-200">
+                            <span className={`w-1.5 h-1.5 rounded-full ${curVis.dot}`} />
+                            {curVis.badge}
+                          </span>
+                          {curEnt && (
+                            <span className="px-2.5 py-0.5 rounded-full bg-slate-950/80 border border-white/15 text-[11px] font-mono font-bold text-emerald-300">
+                              {formatBytesFr(curEnt.usedBytes)} / {formatBytesFr(curEnt.quotaBytes)} ({curEnt.usagePercent}%)
+                            </span>
+                          )}
+                        </div>
+                        <h2 className="text-lg sm:text-xl font-extrabold text-white tracking-tight truncate">
+                          {curEnt?.name || selectedEntity}
+                        </h2>
+                        <p className="text-xs text-slate-300 mt-0.5 max-w-2xl">
+                          {curVis.tagline}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="relative w-full lg:w-72 shrink-0">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder={`Rechercher dans ${curEnt?.name || selectedEntity}...`}
+                        className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-950/85 border border-white/15 text-xs text-white placeholder:text-slate-400"
+                      />
+                    </div>
                   </div>
-                  <div className="relative w-full sm:w-72">
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+
+                  {/* Barre dépôt adaptée aux catégories métiers de l'entité */}
+                  <div className="grid md:grid-cols-4 gap-3 pt-1">
                     <input
                       type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Recherche plein texte..."
-                      className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
+                      value={uploadTitle}
+                      onChange={(e) => setUploadTitle(e.target.value)}
+                      placeholder="Titre du document (optionnel)"
+                      className="px-3 py-2.5 rounded-xl bg-slate-950/85 border border-white/15 text-xs text-white placeholder:text-slate-400"
                     />
-                  </div>
-                </div>
-
-                <div className="grid md:grid-cols-4 gap-3">
-                  <input
-                    type="text"
-                    value={uploadTitle}
-                    onChange={(e) => setUploadTitle(e.target.value)}
-                    placeholder="Titre du document (optionnel)"
-                    className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
-                  />
-                  <select
-                    value={uploadCategory}
-                    onChange={(e) => setUploadCategory(e.target.value)}
-                    className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
-                  >
-                    <option value="DAO / Devis">DAO / Devis</option>
-                    <option value="Offre technique & financière">Offre technique & financière</option>
-                    <option value="Facture / Bon de sortie">Facture / Bon de sortie</option>
-                    <option value="Études BIM / Plans">Études BIM / Plans</option>
-                    <option value="PV Qualité / Labo">PV Qualité / Labo</option>
-                    <option value="RH / Administratif">RH / Administratif</option>
-                  </select>
-                  <label className="md:col-span-2 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer transition">
-                    <Upload className="w-4 h-4" />
-                    {uploading ? 'Téléversement sécurisé…' : 'Déposer un fichier (PDF, Word, Excel, DWG, Photo)'}
-                    <input type="file" className="hidden" onChange={handleFileUpload} />
-                  </label>
-                </div>
-
-                {/* Dossiers */}
-                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedFolder('')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold ${!selectedFolder ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-300'}`}
-                  >
-                    Tous les dossiers
-                  </button>
-                  {folders.map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => setSelectedFolder(f.id)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 ${selectedFolder === f.id ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-300'}`}
+                    <select
+                      value={activeCategory}
+                      onChange={(e) => setUploadCategory(e.target.value)}
+                      className="px-3 py-2.5 rounded-xl bg-slate-950/85 border border-white/15 text-xs text-white"
                     >
-                      <FolderOpen className="w-3.5 h-3.5" /> {f.name}
+                      {curVis.categories.map((cat) => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
+                    </select>
+                    <label className={`md:col-span-2 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-white text-xs font-bold cursor-pointer transition shadow-md ${curVis.btn}`}>
+                      <Upload className="w-4 h-4" />
+                      {uploading ? 'Téléversement sécurisé…' : 'Déposer un fichier (PDF, Word, Excel, DWG, Photo)'}
+                      <input type="file" className="hidden" onChange={handleFileUpload} />
+                    </label>
+                  </div>
+
+                  {/* Dossiers */}
+                  <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedFolder('')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${!selectedFolder ? curVis.pillActive : 'bg-slate-950/70 border border-white/10 text-slate-300 hover:bg-slate-800'}`}
+                    >
+                      Tous les dossiers ({documents.length})
                     </button>
-                  ))}
-                  <form onSubmit={handleCreateFolder} className="inline-flex items-center gap-1.5 ml-auto">
-                    <input
-                      type="text"
-                      value={newFolderName}
-                      onChange={(e) => setNewFolderName(e.target.value)}
-                      placeholder="Nouveau dossier..."
-                      className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white w-40"
-                    />
-                    <button type="submit" className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white inline-flex items-center gap-1">
-                      <Plus className="w-3.5 h-3.5" /> Créer
-                    </button>
-                  </form>
+                    {folders.map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setSelectedFolder(f.id)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition ${selectedFolder === f.id ? curVis.pillActive : 'bg-slate-950/70 border border-white/10 text-slate-300 hover:bg-slate-800'}`}
+                      >
+                        <FolderOpen className="w-3.5 h-3.5" /> {f.name}
+                      </button>
+                    ))}
+                    <form onSubmit={handleCreateFolder} className="inline-flex items-center gap-1.5 ml-auto">
+                      <input
+                        type="text"
+                        value={newFolderName}
+                        onChange={(e) => setNewFolderName(e.target.value)}
+                        placeholder="Nouveau dossier..."
+                        className="px-2.5 py-1.5 rounded-lg bg-slate-950/85 border border-white/15 text-xs text-white w-40"
+                      />
+                      <button type="submit" className={`px-3 py-1.5 rounded-lg text-xs font-bold text-white inline-flex items-center gap-1 transition ${curVis.btn}`}>
+                        <Plus className="w-3.5 h-3.5" /> Créer
+                      </button>
+                    </form>
+                  </div>
                 </div>
               </div>
 
               {/* Liste des documents */}
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+              <div className={`bg-slate-900 border rounded-2xl overflow-hidden shadow-lg ${curVis.border}`}>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead className="bg-slate-950 text-slate-400 text-left">
@@ -970,8 +1058,16 @@ export function GedPortalWorkspace() {
                     <tbody className="divide-y divide-slate-800">
                       {documents.length === 0 ? (
                         <tr>
-                          <td colSpan={5} className="py-10 text-center text-slate-500">
-                            Aucun document dans cet espace pour le moment.
+                          <td colSpan={5} className="py-12 px-4 text-center">
+                            <div className="inline-flex flex-col items-center gap-2 max-w-md mx-auto">
+                              <span className={`w-2.5 h-2.5 rounded-full ${curVis.dot}`} />
+                              <div className="text-sm font-bold text-slate-200">
+                                Espace {curEnt?.name || selectedEntity} prêt à recevoir vos archives
+                              </div>
+                              <p className="text-xs text-slate-400">
+                                Déposez votre premier document ({curVis.categories.slice(0, 3).join(', ')}) ou créez un dossier ci-dessus.
+                              </p>
+                            </div>
                           </td>
                         </tr>
                       ) : (
@@ -1014,7 +1110,8 @@ export function GedPortalWorkspace() {
                 </div>
               </div>
             </div>
-          )}
+            );
+          })()}
 
           {tab === 'users' && (
             <div className="grid lg:grid-cols-12 gap-6">
