@@ -57,6 +57,77 @@ const DEMO_ENTITIES: GedEntitySummary[] = Object.values(ENTITY_STORAGE_QUOTAS).m
   documentsCount: 0,
 }));
 
+const ENTITY_VISUALS: Record<
+  string,
+  { image: string; badge: string; accent: string; dot: string; bar: string; border: string }
+> = {
+  'serma-btp': {
+    image: '/images/serma-btp.jpg',
+    badge: 'BTP & Charpente',
+    accent: 'from-rose-600 to-sky-500',
+    dot: 'bg-rose-500',
+    bar: 'bg-rose-500',
+    border: 'border-rose-500/35 hover:border-rose-400/70',
+  },
+  pgt: {
+    image: '/images/pgt.jpg',
+    badge: 'Direction & Transit',
+    accent: 'from-blue-500 to-cyan-400',
+    dot: 'bg-blue-400',
+    bar: 'bg-blue-400',
+    border: 'border-blue-500/35 hover:border-blue-400/70',
+  },
+  'sbs-group': {
+    image: '/images/sbs-group.jpg',
+    badge: 'Holding & Marchés',
+    accent: 'from-emerald-500 to-teal-400',
+    dot: 'bg-emerald-400',
+    bar: 'bg-emerald-400',
+    border: 'border-emerald-500/35 hover:border-emerald-400/70',
+  },
+  'sbs-labo': {
+    image: '/images/sbs-labo.png',
+    badge: 'Géotechnique C2/A3',
+    accent: 'from-teal-500 to-cyan-400',
+    dot: 'bg-teal-400',
+    bar: 'bg-teal-400',
+    border: 'border-teal-500/35 hover:border-teal-400/70',
+  },
+  p2m: {
+    image: '/images/p2m.jpg',
+    badge: 'Showroom Matériaux',
+    accent: 'from-amber-500 to-yellow-400',
+    dot: 'bg-amber-400',
+    bar: 'bg-amber-400',
+    border: 'border-amber-500/35 hover:border-amber-400/70',
+  },
+  'sbs-industries': {
+    image: '/images/sbs-industries.png',
+    badge: 'Préfabrication Béton',
+    accent: 'from-orange-500 to-amber-400',
+    dot: 'bg-orange-400',
+    bar: 'bg-orange-400',
+    border: 'border-orange-500/35 hover:border-orange-400/70',
+  },
+  'sbs-logistik': {
+    image: '/images/sbs-logistik.png',
+    badge: 'Flotte & Engins',
+    accent: 'from-violet-500 to-indigo-400',
+    dot: 'bg-violet-400',
+    bar: 'bg-violet-400',
+    border: 'border-violet-500/35 hover:border-violet-400/70',
+  },
+};
+
+const DEFAULT_ENTITY_VISUAL = {
+  image: '/images/hero-chantier.jpg',
+  badge: 'Entité GED',
+  accent: 'from-emerald-500 to-sky-500',
+  dot: 'bg-emerald-400',
+  bar: 'bg-emerald-500',
+  border: 'border-slate-700 hover:border-emerald-400/60',
+};
+
 export function GedPortalWorkspace() {
   const [apiUrl, setApiUrlState] = useState(DEFAULT_GED_API_URL);
   const [sessionUser, setSessionUser] = useState<GedUser | null>(null);
@@ -681,25 +752,31 @@ export function GedPortalWorkspace() {
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-2">
               Espaces des 7 entités
             </div>
-            {entities.map((ent) => (
-              <button
-                key={ent.id}
-                type="button"
-                onClick={() => {
-                  setSelectedEntity(ent.id);
-                  setSelectedFolder('');
-                  setTab('documents');
-                }}
-                className={`w-full text-left px-3 py-2 rounded-lg text-xs transition flex items-center justify-between ${
-                  selectedEntity === ent.id ? 'bg-slate-800 text-emerald-300 font-bold' : 'text-slate-400 hover:bg-slate-800/50'
-                }`}
-              >
-                <span className="truncate">{ent.name}</span>
-                <span className="text-[10px] font-mono opacity-80 shrink-0 ml-1">
-                  {formatBytesFr(ent.quotaBytes)}
-                </span>
-              </button>
-            ))}
+            {entities.map((ent) => {
+              const vis = ENTITY_VISUALS[ent.id] || DEFAULT_ENTITY_VISUAL;
+              return (
+                <button
+                  key={ent.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedEntity(ent.id);
+                    setSelectedFolder('');
+                    setTab('documents');
+                  }}
+                  className={`w-full text-left px-3 py-2 rounded-lg text-xs transition flex items-center justify-between gap-2 ${
+                    selectedEntity === ent.id ? 'bg-slate-800 text-emerald-300 font-bold' : 'text-slate-400 hover:bg-slate-800/50'
+                  }`}
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${vis.dot}`} />
+                    <span className="truncate">{ent.name}</span>
+                  </span>
+                  <span className="text-[10px] font-mono opacity-80 shrink-0 ml-1">
+                    {formatBytesFr(ent.quotaBytes)}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </aside>
 
@@ -726,38 +803,69 @@ export function GedPortalWorkspace() {
               </div>
 
               <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
-                {entities.map((ent) => (
-                  <div key={ent.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="font-bold text-white text-sm">{ent.name}</h3>
-                        <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-2">{ent.description}</p>
-                      </div>
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[11px] font-mono font-bold shrink-0">
-                        {formatBytesFr(ent.quotaBytes)}
-                      </span>
-                    </div>
-                    <div className="space-y-1">
-                      <div className="flex justify-between text-[11px] text-slate-400 font-mono">
-                        <span>{formatBytesFr(ent.usedBytes)} utilisés</span>
-                        <span>{ent.usagePercent}%</span>
-                      </div>
-                      <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
-                        <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${Math.min(100, ent.usagePercent)}%` }} />
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedEntity(ent.id);
-                        setTab('documents');
-                      }}
-                      className="w-full py-2 rounded-xl bg-slate-800 hover:bg-emerald-600 text-xs font-bold text-white transition"
+                {entities.map((ent) => {
+                  const vis = ENTITY_VISUALS[ent.id] || DEFAULT_ENTITY_VISUAL;
+                  return (
+                    <div
+                      key={ent.id}
+                      className={`group relative overflow-hidden rounded-2xl border bg-slate-900 transition-all duration-300 shadow-lg ${vis.border}`}
                     >
-                      Ouvrir l’espace ({ent.documentsCount} doc.)
-                    </button>
-                  </div>
-                ))}
+                      {/* Photo métier en arrière-plan */}
+                      <div
+                        className="absolute inset-0 bg-cover bg-center opacity-35 group-hover:opacity-45 group-hover:scale-105 transition-all duration-500"
+                        style={{ backgroundImage: `url(${vis.image})` }}
+                      />
+                      {/* Voile dégradé sombre pour une lisibilité parfaite */}
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/80 to-slate-950/55" />
+                      {/* Liseré couleur identitaire en haut */}
+                      <div className={`relative z-10 h-1 w-full bg-gradient-to-r ${vis.accent}`} />
+
+                      <div className="relative z-10 p-5 space-y-3.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-950/75 border border-white/15 text-[10px] font-bold uppercase tracking-wider text-slate-200 mb-1.5">
+                              <span className={`w-1.5 h-1.5 rounded-full ${vis.dot}`} />
+                              {vis.badge}
+                            </span>
+                            <h3 className="font-extrabold text-white text-base tracking-tight drop-shadow-sm">
+                              {ent.name}
+                            </h3>
+                            <p className="text-[11.5px] text-slate-300 mt-0.5 line-clamp-2">
+                              {ent.description}
+                            </p>
+                          </div>
+                          <span className="px-2.5 py-1 rounded-full bg-slate-950/80 border border-emerald-400/40 text-emerald-300 text-[11px] font-mono font-bold shrink-0">
+                            {formatBytesFr(ent.quotaBytes)}
+                          </span>
+                        </div>
+
+                        <div className="space-y-1">
+                          <div className="flex justify-between text-[11px] text-slate-300 font-mono">
+                            <span>{formatBytesFr(ent.usedBytes)} utilisés</span>
+                            <span>{ent.usagePercent}%</span>
+                          </div>
+                          <div className="h-2 rounded-full bg-slate-950/80 border border-white/10 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${vis.bar}`}
+                              style={{ width: `${Math.min(100, ent.usagePercent)}%` }}
+                            />
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedEntity(ent.id);
+                            setTab('documents');
+                          }}
+                          className="w-full py-2.5 rounded-xl bg-slate-950/80 hover:bg-emerald-600 border border-white/15 hover:border-emerald-400 text-xs font-bold text-white backdrop-blur-xs transition"
+                        >
+                          Ouvrir l’espace ({ent.documentsCount} doc.)
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
