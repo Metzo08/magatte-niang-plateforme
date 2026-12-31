@@ -5,7 +5,7 @@
 
 export const DEFAULT_GED_API_URL =
   (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_GED_API_URL) ||
-  'https://187-126-10-38.sslip.io';
+  'https://ged-api.magatteniang-expert.sn';
 
 const TOKEN_KEY = 'mn_ged_tokens_v1';
 const API_URL_KEY = 'mn_ged_api_url_v1';
