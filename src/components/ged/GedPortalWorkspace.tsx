@@ -525,6 +525,13 @@ export function GedPortalWorkspace() {
           </form>
 
           <div className="pt-3 border-t border-slate-800 space-y-2.5 text-center">
+            <a
+              href="https://ged-api.magatteniang-expert.sn/downloads/ged-magatte-niang-release.apk"
+              download="ged-magatte-niang-release.apk"
+              className="w-full py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition inline-flex items-center justify-center gap-2"
+            >
+              <Smartphone className="w-4 h-4" /> Télécharger l’application Android (.apk)
+            </a>
             <button
               type="button"
               onClick={enterPreviewMode}
@@ -618,11 +625,18 @@ export function GedPortalWorkspace() {
               Installez la GED directement sur l’écran d’accueil de votre téléphone pour accéder aux 7 entités, consulter et téléverser vos fichiers/photos en plein écran :
             </p>
             <div className="space-y-2.5 text-xs">
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                <div className="font-bold text-emerald-400 mb-1">Android (Chrome)</div>
+              <div className="p-3 rounded-xl bg-slate-950 border border-emerald-500/40 space-y-2.5">
+                <div className="font-bold text-emerald-400">Application Android native (.apk)</div>
                 <p className="text-slate-300">
-                  Ouvrez <strong>magatteniang-expert.sn/ged</strong> dans Chrome → menu <strong>⋮</strong> en haut à droite → <strong>Installer l’application</strong> ou <strong>Ajouter à l’écran d’accueil</strong>.
+                  Téléchargez et installez directement l’application <strong>GED Magatte Niang</strong> sur votre téléphone Android (pré-connectée à <strong>ged-api.magatteniang-expert.sn</strong>) :
                 </p>
+                <a
+                  href="https://ged-api.magatteniang-expert.sn/downloads/ged-magatte-niang-release.apk"
+                  download="ged-magatte-niang-release.apk"
+                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition"
+                >
+                  <Download className="w-4 h-4" /> Télécharger l’APK Android (28,5 Mo)
+                </a>
               </div>
               <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
                 <div className="font-bold text-sky-400 mb-1">iPhone / iPad (Safari)</div>
