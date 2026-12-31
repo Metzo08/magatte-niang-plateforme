@@ -24,6 +24,13 @@ import {
   Lock,
   ArrowLeft,
   Smartphone,
+  Mail,
+  Copy,
+  Send,
+  Film,
+  Package,
+  Image as ImageIcon,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   DEFAULT_GED_API_URL,
@@ -180,6 +187,40 @@ const DEFAULT_ENTITY_VISUAL = {
   categories: ['DAO / Devis', 'Offre technique & financière', 'Facture / Bon de sortie', 'RH / Administratif'],
 };
 
+const ALL_GROUP_ENTITIES = Object.values(ENTITY_STORAGE_QUOTAS).map((q) => ({
+  id: q.entityId,
+  name: q.label,
+}));
+
+type DocFileKind = 'ALL' | 'DOC' | 'VIDEO' | 'IMAGE' | 'SOFTWARE' | 'BIM';
+type DocSortMode = 'recent' | 'name_asc' | 'name_desc' | 'size_desc' | 'size_asc';
+
+function classifyDocKind(doc: GedDocument): Exclude<DocFileKind, 'ALL'> {
+  const name = (doc.original_name || '').toLowerCase();
+  const mime = (doc.mime_type || '').toLowerCase();
+  if (/\.(mp4|mov|avi|mkv|webm|m4v|3gp|mp3|wav|m4a|ogg)$/.test(name) || mime.startsWith('video/') || mime.startsWith('audio/')) {
+    return 'VIDEO';
+  }
+  if (/\.(png|jpg|jpeg|webp|gif|bmp|tif|tiff)$/.test(name) || mime.startsWith('image/')) {
+    return 'IMAGE';
+  }
+  if (/\.(exe|msi|apk|dmg|deb|iso|zip|rar|7z|tar|gz)$/.test(name)) {
+    return 'SOFTWARE';
+  }
+  if (/\.(dwg|dxf|ifc|rvt|skp|stl|obj|glb|gltf)$/.test(name)) {
+    return 'BIM';
+  }
+  return 'DOC';
+}
+
+const FILE_KIND_META: Record<Exclude<DocFileKind, 'ALL'>, { label: string; badgeCls: string }> = {
+  DOC: { label: 'Document', badgeCls: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
+  VIDEO: { label: 'Vidéo / Audio', badgeCls: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
+  IMAGE: { label: 'Image', badgeCls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
+  SOFTWARE: { label: 'Logiciel / Archive', badgeCls: 'bg-violet-500/15 text-violet-300 border-violet-500/30' },
+  BIM: { label: 'Plan BIM / CAO', badgeCls: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
+};
+
 export function GedPortalWorkspace() {
   const [apiUrl, setApiUrlState] = useState(DEFAULT_GED_API_URL);
   const [sessionUser, setSessionUser] = useState<GedUser | null>(null);
@@ -219,6 +260,14 @@ export function GedPortalWorkspace() {
   const [shareDoc, setShareDoc] = useState<GedDocument | null>(null);
   const [shareTargetEntity, setShareTargetEntity] = useState('sbs-group');
   const [shareLinkResult, setShareLinkResult] = useState('');
+  const [shareMode, setShareMode] = useState<'internal' | 'external'>('internal');
+  const [sharePermission, setSharePermission] = useState<'READ' | 'DOWNLOAD' | 'EDIT'>('DOWNLOAD');
+  const [shareExpiresHours, setShareExpiresHours] = useState<number>(72);
+  const [shareRecipientEmail, setShareRecipientEmail] = useState('');
+  const [shareRecipientPhone, setShareRecipientPhone] = useState('');
+  const [docTypeFilter, setDocTypeFilter] = useState<DocFileKind>('ALL');
+  const [docCategoryFilter, setDocCategoryFilter] = useState<string>('ALL');
+  const [docSort, setDocSort] = useState<DocSortMode>('recent');
   const [showMobileModal, setShowMobileModal] = useState(false);
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
   const [newUserForm, setNewUserForm] = useState({
@@ -600,6 +649,25 @@ export function GedPortalWorkspace() {
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   };
 
+  const handleCreateDefaultFolders = async () => {
+    const curVis = ENTITY_VISUALS[selectedEntity] || DEFAULT_ENTITY_VISUAL;
+    const defaults = curVis.categories.slice(0, 4);
+    let created = 0;
+    for (const name of defaults) {
+      if (folders.some((f) => f.name.toLowerCase() === name.toLowerCase())) continue;
+      const res = await gedFetch('/api/folders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entityId: selectedEntity, name }),
+      });
+      if (res.ok) created++;
+    }
+    if (created > 0) {
+      notify(`${created} dossiers métiers créés et prêts à classer vos fichiers.`);
+      loadAll();
+    }
+  };
+
   const handleCreateShare = async (createPublicLink: boolean) => {
     if (!shareDoc) return;
     if (demoMode) {
@@ -612,8 +680,8 @@ export function GedPortalWorkspace() {
       body: JSON.stringify({
         documentId: shareDoc.id,
         targetEntityId: createPublicLink ? undefined : shareTargetEntity,
-        permission: 'DOWNLOAD',
-        expiresInHours: 72,
+        permission: sharePermission,
+        expiresInHours: shareExpiresHours > 0 ? shareExpiresHours : undefined,
         createPublicLink,
       }),
     });
@@ -622,9 +690,12 @@ export function GedPortalWorkspace() {
       if (data.share?.public_token) {
         setShareLinkResult(`${getGedApiUrl()}/api/shares/public/${data.share.public_token}`);
       } else {
-        setShareLinkResult(`Partagé avec l'espace ${shareTargetEntity} (valable 72h).`);
+        const entLabel = ALL_GROUP_ENTITIES.find((e) => e.id === shareTargetEntity)?.name || shareTargetEntity;
+        setShareLinkResult(`Partagé directement dans l’espace de ${entLabel}.`);
       }
       notify('Partage sécurisé créé.');
+    } else {
+      notify('Impossible de créer le partage.', true);
     }
   };
 
@@ -999,6 +1070,19 @@ export function GedPortalWorkspace() {
             const activeCategory = curVis.categories.includes(uploadCategory)
               ? uploadCategory
               : curVis.categories[0];
+            const visibleDocuments = documents
+              .filter((d) => {
+                if (docTypeFilter !== 'ALL' && classifyDocKind(d) !== docTypeFilter) return false;
+                if (docCategoryFilter !== 'ALL' && d.category !== docCategoryFilter) return false;
+                return true;
+              })
+              .sort((a, b) => {
+                if (docSort === 'name_asc') return a.title.localeCompare(b.title, 'fr');
+                if (docSort === 'name_desc') return b.title.localeCompare(a.title, 'fr');
+                if (docSort === 'size_desc') return Number(b.size_bytes) - Number(a.size_bytes);
+                if (docSort === 'size_asc') return Number(a.size_bytes) - Number(b.size_bytes);
+                return new Date(b.updated_at || b.created_at).getTime() - new Date(a.updated_at || a.created_at).getTime();
+              });
             return (
             <div className="space-y-5">
               {/* Bannière héroïque identitaire propre à chaque entité */}
@@ -1074,7 +1158,7 @@ export function GedPortalWorkspace() {
                     <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <label className={`inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-white text-xs font-bold cursor-pointer transition shadow-md ${curVis.btn}`}>
                         <Upload className="w-4 h-4 shrink-0" />
-                        <span className="truncate">{uploading && !folderProgress ? 'Téléversement…' : 'Déposer un fichier'}</span>
+                        <span className="truncate">{uploading && !folderProgress ? 'Téléversement…' : 'Déposer fichier / vidéo / logiciel'}</span>
                         <input type="file" className="hidden" disabled={uploading} onChange={handleFileUpload} />
                       </label>
                       <label className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-950/90 hover:bg-slate-800 border border-white/25 text-white text-xs font-bold cursor-pointer transition shadow-md">
@@ -1127,46 +1211,125 @@ export function GedPortalWorkspace() {
                 </div>
               </div>
 
+              {/* Barre de classement, filtres par type/catégorie et tri intelligent */}
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 text-slate-400 font-semibold mr-1">
+                    <SlidersHorizontal className="w-3.5 h-3.5" /> Type :
+                  </span>
+                  {(
+                    [
+                      ['ALL', 'Tous'],
+                      ['DOC', 'Docs'],
+                      ['VIDEO', 'Vidéos'],
+                      ['IMAGE', 'Images'],
+                      ['SOFTWARE', 'Logiciels & ZIP'],
+                      ['BIM', 'BIM / CAO'],
+                    ] as [DocFileKind, string][]
+                  ).map(([k, lbl]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setDocTypeFilter(k)}
+                      className={`px-2.5 py-1 rounded-lg font-bold transition ${
+                        docTypeFilter === k ? curVis.pillActive : 'bg-slate-950 text-slate-300 border border-slate-800 hover:bg-slate-800'
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={docCategoryFilter}
+                    onChange={(e) => setDocCategoryFilter(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+                  >
+                    <option value="ALL">Toutes catégories</option>
+                    {curVis.categories.map((cat) => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={docSort}
+                    onChange={(e) => setDocSort(e.target.value as DocSortMode)}
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+                  >
+                    <option value="recent">Tri : Plus récents</option>
+                    <option value="name_asc">Tri : Nom A → Z</option>
+                    <option value="name_desc">Tri : Nom Z → A</option>
+                    <option value="size_desc">Tri : Plus volumineux</option>
+                    <option value="size_asc">Tri : Plus légers</option>
+                  </select>
+                  {folders.length === 0 && (
+                    <button
+                      type="button"
+                      onClick={handleCreateDefaultFolders}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 font-bold"
+                    >
+                      + Dossiers types
+                    </button>
+                  )}
+                </div>
+              </div>
+
               {/* Liste des documents */}
               <div className={`bg-slate-900 border rounded-2xl overflow-hidden shadow-lg ${curVis.border}`}>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead className="bg-slate-950 text-slate-400 text-left">
                       <tr>
-                        <th className="py-3 px-4">Document</th>
-                        <th className="py-3 px-4">Catégorie</th>
+                        <th className="py-3 px-4">Document ({visibleDocuments.length})</th>
+                        <th className="py-3 px-4">Type &amp; Catégorie</th>
                         <th className="py-3 px-4">Version</th>
                         <th className="py-3 px-4 text-right">Taille</th>
                         <th className="py-3 px-4 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800">
-                      {documents.length === 0 ? (
+                      {visibleDocuments.length === 0 ? (
                         <tr>
                           <td colSpan={5} className="py-12 px-4 text-center">
                             <div className="inline-flex flex-col items-center gap-2 max-w-md mx-auto">
                               <span className={`w-2.5 h-2.5 rounded-full ${curVis.dot}`} />
                               <div className="text-sm font-bold text-slate-200">
-                                Espace {curEnt?.name || selectedEntity} prêt à recevoir vos archives
+                                {documents.length === 0
+                                  ? `Espace ${curEnt?.name || selectedEntity} prêt à recevoir vos archives`
+                                  : 'Aucun document ne correspond à ces filtres'}
                               </div>
                               <p className="text-xs text-slate-400">
-                                Déposez votre premier document ({curVis.categories.slice(0, 3).join(', ')}) ou créez un dossier ci-dessus.
+                                Déposez un fichier (PDF, Office, Vidéo MP4/MOV, Logiciel EXE/APK/ZIP, Plan BIM) ou un dossier complet jusqu’à 500 Mo.
                               </p>
                             </div>
                           </td>
                         </tr>
                       ) : (
-                        documents.map((doc) => (
+                        visibleDocuments.map((doc) => {
+                          const kind = classifyDocKind(doc);
+                          const km = FILE_KIND_META[kind];
+                          return (
                           <tr key={doc.id} className="hover:bg-slate-800/40">
                             <td className="py-3 px-4">
                               <div className="font-bold text-white flex items-center gap-2">
-                                <FileText className="w-4 h-4 text-emerald-400 shrink-0" />
-                                <span>{doc.title}</span>
+                                {kind === 'VIDEO' ? (
+                                  <Film className="w-4 h-4 text-rose-400 shrink-0" />
+                                ) : kind === 'SOFTWARE' ? (
+                                  <Package className="w-4 h-4 text-violet-400 shrink-0" />
+                                ) : kind === 'IMAGE' ? (
+                                  <ImageIcon className="w-4 h-4 text-emerald-400 shrink-0" />
+                                ) : (
+                                  <FileText className="w-4 h-4 text-sky-400 shrink-0" />
+                                )}
+                                <span className="truncate max-w-xs sm:max-w-md">{doc.title}</span>
                               </div>
                               <div className="text-[11px] text-slate-400 font-mono mt-0.5">{doc.original_name}</div>
                             </td>
                             <td className="py-3 px-4">
-                              <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-200 font-semibold">{doc.category}</span>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className={`px-2 py-0.5 rounded border text-[10px] font-bold ${km.badgeCls}`}>{km.label}</span>
+                                <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-200 font-semibold">{doc.category}</span>
+                              </div>
                             </td>
                             <td className="py-3 px-4 font-mono font-bold text-sky-300">v{doc.current_version}</td>
                             <td className="py-3 px-4 text-right font-mono text-slate-300">{formatBytesFr(doc.size_bytes)}</td>
@@ -1182,13 +1345,14 @@ export function GedPortalWorkspace() {
                                   <Layers className="w-3.5 h-3.5" />
                                   <input type="file" className="hidden" onChange={(e) => handleUploadNewVersion(doc, e)} />
                                 </label>
-                                <button type="button" onClick={() => { setShareDoc(doc); setShareLinkResult(''); }} className="p-1.5 rounded-lg bg-slate-800 hover:bg-indigo-600 text-white" title="Partager">
+                                <button type="button" onClick={() => { setShareDoc(doc); setShareLinkResult(''); setShareMode('internal'); }} className="p-1.5 rounded-lg bg-slate-800 hover:bg-indigo-600 text-white" title="Partager ou envoyer">
                                   <Share2 className="w-3.5 h-3.5" />
                                 </button>
                               </div>
                             </td>
                           </tr>
-                        ))
+                          );
+                        })
                       )}
                     </tbody>
                   </table>
@@ -1314,33 +1478,157 @@ export function GedPortalWorkspace() {
         </div>
       )}
 
-      {/* Modal Partage */}
+      {/* Modal Partage Interne (7 entités) & Externe (Lien, E-mail, WhatsApp) */}
       {shareDoc && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 text-xs">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-white text-sm">Partager · {shareDoc.title}</h3>
-              <button type="button" onClick={() => setShareDoc(null)} className="text-slate-400 hover:text-white text-lg">&times;</button>
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6 space-y-4 text-xs shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="font-extrabold text-white text-sm truncate">Partager / Envoyer : {shareDoc.title}</h3>
+                <p className="text-[11px] text-slate-400 font-mono truncate mt-0.5">{shareDoc.original_name} ({formatBytesFr(shareDoc.size_bytes)})</p>
+              </div>
+              <button type="button" onClick={() => setShareDoc(null)} className="text-slate-400 hover:text-white text-lg leading-none">&times;</button>
             </div>
-            <div className="space-y-2">
-              <label className="block text-slate-400 font-semibold">Partage interne vers une entité</label>
-              <select value={shareTargetEntity} onChange={(e) => setShareTargetEntity(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white">
-                {entities.map((ent) => <option key={ent.id} value={ent.id}>{ent.name}</option>)}
-              </select>
-              <button type="button" onClick={() => handleCreateShare(false)} className="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold">
-                Partager avec cette entité (72h)
+
+            {/* Sélecteur mode Interne vs Externe */}
+            <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-950 border border-slate-800">
+              <button
+                type="button"
+                onClick={() => { setShareMode('internal'); setShareLinkResult(''); }}
+                className={`py-2 rounded-lg font-bold transition ${shareMode === 'internal' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'}`}
+              >
+                Entreprise du groupe (7 entités)
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShareMode('external'); setShareLinkResult(''); }}
+                className={`py-2 rounded-lg font-bold transition ${shareMode === 'external' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'}`}
+              >
+                Entreprise externe (Lien / E-mail)
               </button>
             </div>
-            <div className="pt-2 border-t border-slate-800 space-y-2">
-              <button type="button" onClick={() => handleCreateShare(true)} className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">
-                Générer un lien de téléchargement temporaire (72h)
-              </button>
-              {shareLinkResult && (
-                <div className="p-2.5 rounded-xl bg-slate-950 border border-emerald-700 text-emerald-300 font-mono break-all">
-                  {shareLinkResult}
+
+            {/* Durée de validité commune */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-slate-400 font-semibold mb-1">Durée de validité</label>
+                <select
+                  value={shareExpiresHours}
+                  onChange={(e) => setShareExpiresHours(Number(e.target.value))}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white"
+                >
+                  <option value={24}>24 heures</option>
+                  <option value={72}>72 heures (3 jours)</option>
+                  <option value={168}>7 jours</option>
+                  <option value={720}>30 jours</option>
+                  <option value={0}>Sans expiration</option>
+                </select>
+              </div>
+              {shareMode === 'internal' && (
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Permission</label>
+                  <select
+                    value={sharePermission}
+                    onChange={(e) => setSharePermission(e.target.value as 'READ' | 'DOWNLOAD' | 'EDIT')}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white"
+                  >
+                    <option value="DOWNLOAD">Lecture + Téléchargement</option>
+                    <option value="READ">Lecture seule</option>
+                    <option value="EDIT">Collaboration (Édition)</option>
+                  </select>
                 </div>
               )}
             </div>
+
+            {shareMode === 'internal' ? (
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Entité destinataire du groupe Magatte Niang</label>
+                  <select
+                    value={shareTargetEntity}
+                    onChange={(e) => setShareTargetEntity(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white"
+                  >
+                    {ALL_GROUP_ENTITIES.map((ent) => (
+                      <option key={ent.id} value={ent.id}>{ent.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleCreateShare(false)}
+                  className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold inline-flex items-center justify-center gap-2"
+                >
+                  <Send className="w-3.5 h-3.5" /> Partager dans l’espace de cette entité
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">E-mail destinataire (optionnel)</label>
+                    <input
+                      type="email"
+                      value={shareRecipientEmail}
+                      onChange={(e) => setShareRecipientEmail(e.target.value)}
+                      placeholder="contact@entreprise.sn"
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">WhatsApp destinataire (optionnel)</label>
+                    <input
+                      type="tel"
+                      value={shareRecipientPhone}
+                      onChange={(e) => setShareRecipientPhone(e.target.value)}
+                      placeholder="+22177..."
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleCreateShare(true)}
+                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold inline-flex items-center justify-center gap-2"
+                >
+                  <Share2 className="w-3.5 h-3.5" /> Générer un lien de téléchargement sécurisé
+                </button>
+              </div>
+            )}
+
+            {shareLinkResult && (
+              <div className="p-3 rounded-xl bg-slate-950 border border-emerald-600/60 space-y-2.5">
+                <div className="text-emerald-300 font-mono text-[11px] break-all">{shareLinkResult}</div>
+                {shareLinkResult.startsWith('http') && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(shareLinkResult);
+                        notify('Lien sécurisé copié dans le presse-papiers.');
+                      }}
+                      className="py-2 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold inline-flex items-center justify-center gap-1.5"
+                    >
+                      <Copy className="w-3.5 h-3.5" /> Copier le lien
+                    </button>
+                    <a
+                      href={`mailto:${encodeURIComponent(shareRecipientEmail)}?subject=${encodeURIComponent(`Partage document GED Magatte Niang : ${shareDoc.title}`)}&body=${encodeURIComponent(`Bonjour,\n\nVous avez reçu un fichier partagé depuis la GED Écosystème Magatte Niang :\nDocument : ${shareDoc.title} (${shareDoc.original_name})\nLien de téléchargement sécurisé : ${shareLinkResult}\n\nCordialement,\n${sessionUser?.fullName || 'Écosystème Magatte Niang'}`)}`}
+                      className="py-2 px-2.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold inline-flex items-center justify-center gap-1.5"
+                    >
+                      <Mail className="w-3.5 h-3.5" /> Envoyer e-mail
+                    </a>
+                    <a
+                      href={`https://wa.me/${shareRecipientPhone.replace(/[^\d]/g, '')}?text=${encodeURIComponent(`Bonjour, voici le lien sécurisé pour télécharger « ${shareDoc.title} » (GED Magatte Niang) : ${shareLinkResult}`)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="py-2 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold inline-flex items-center justify-center gap-1.5"
+                    >
+                      <Send className="w-3.5 h-3.5" /> WhatsApp
+                    </a>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
