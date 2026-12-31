@@ -532,13 +532,6 @@ export function GedPortalWorkspace() {
             >
               <Smartphone className="w-4 h-4" /> Télécharger l’application Android (.apk)
             </a>
-            <button
-              type="button"
-              onClick={enterPreviewMode}
-              className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-bold transition"
-            >
-              Ouvrir en mode aperçu
-            </button>
             <Link href="/" className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white">
               <ArrowLeft className="w-3.5 h-3.5" /> Retour au portail Magatte Niang
             </Link>
