@@ -34,9 +34,9 @@ export const ENTITY_STORAGE_QUOTAS: Record<string, EntityStorageQuota> = {
     entityId: 'sbs-group',
     label: 'SB-S GROUP',
     folderKey: 'sbs-group',
-    quotaGB: 500,
-    quotaLabel: '500 Go',
-    sharePct: 10,
+    quotaGB: 1024,
+    quotaLabel: '1 To',
+    sharePct: 20,
     purpose: 'Archivage DAO, devis, offres techniques et financières (PDF, Word, Excel), marchés BTP',
   },
   'sbs-industries': {
