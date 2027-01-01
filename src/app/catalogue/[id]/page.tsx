@@ -166,34 +166,63 @@ export default function ProductDetailPage() {
                 </p>
               </div>
 
-              {/* SPECS TABLE */}
-              <div className="space-y-2 text-xs">
-                <h4 className="font-title font-bold  tracking-wider text-neutral-500">
-                  Caractéristiques & spécifications
-                </h4>
-                <div className="border border-neutral-200 dark:border-brand-700 rounded-m overflow-hidden divide-y divide-neutral-200 dark:divide-brand-800">
-                  <div className="flex justify-between p-2.5 bg-neutral-50 dark:bg-brand-900">
-                    <span className="text-neutral-500">Dimensions :</span>
-                    <strong className="font-mono text-neutral-900 dark:text-white">{product.dimensions}</strong>
+              {/* SPECS TABLE (dynamique selon la catégorie et les données réelles du produit) */}
+              {(() => {
+                const catText = `${product.category || ''} ${product.subCategory || ''} ${product.name || ''}`.toLowerCase();
+                const isTile =
+                  /(carrel|carreau|fa[iï]ence|mosa[iï]que|marbre|porcelaine|gr[eè]s|dalle|plinthe|sol\b)/.test(catText) ||
+                  String(product.unit || '').toLowerCase() === 'm²';
+                const cleanSpec = (val?: string | null, boilerplate?: RegExp): string => {
+                  const s = String(val || '').trim();
+                  if (!s) return '';
+                  if (!isTile && boilerplate && boilerplate.test(s.toLowerCase())) return '';
+                  return s;
+                };
+
+                const rows: Array<{ label: string; value: string; mono?: boolean }> = [
+                  { label: 'Référence', value: product.ref, mono: true },
+                  { label: 'Catégorie', value: product.category },
+                ];
+                if (product.subCategory && product.subCategory.toLowerCase() !== 'standard' && product.subCategory.toLowerCase() !== product.category.toLowerCase()) {
+                  rows.push({ label: 'Gamme / Sous-catégorie', value: product.subCategory });
+                }
+                const dim = cleanSpec(product.dimensions, /^standard$/i);
+                const mat = cleanSpec(product.material, /^gr[eè]s\s*c[eé]rame$/i);
+                const fin = cleanSpec(product.finish, /^mat\s*\/\s*poli$/i);
+                const col = cleanSpec(product.color, /^neutre$/i);
+                const use = cleanSpec(product.usage, /^int[eé]rieur\s*\/\s*ext[eé]rieur$/i);
+                const pack = cleanSpec(product.packaging, /^carton\s*\/\s*palette$/i);
+
+                if (dim) rows.push({ label: 'Dimensions / Format', value: dim, mono: true });
+                if (mat) rows.push({ label: isTile ? 'Matériau' : 'Matière / Composition', value: mat });
+                if (fin) rows.push({ label: 'Finition', value: fin });
+                if (col) rows.push({ label: 'Couleur', value: col });
+                if (use) rows.push({ label: 'Usage recommandé', value: use });
+                if (pack) rows.push({ label: 'Conditionnement', value: pack });
+                rows.push({ label: 'Unité de vente', value: product.unit || 'pièce' });
+                rows.push({ label: 'Disponibilité', value: product.availability || 'En stock' });
+
+                return (
+                  <div className="space-y-2 text-xs">
+                    <h4 className="font-title font-bold tracking-wider text-neutral-500">
+                      Caractéristiques & spécifications
+                    </h4>
+                    <div className="border border-neutral-200 dark:border-brand-700 rounded-m overflow-hidden divide-y divide-neutral-200 dark:divide-brand-800">
+                      {rows.map((r, idx) => (
+                        <div
+                          key={r.label}
+                          className={`flex justify-between gap-4 p-2.5 ${idx % 2 === 0 ? 'bg-neutral-50 dark:bg-brand-900' : ''}`}
+                        >
+                          <span className="text-neutral-500">{r.label} :</span>
+                          <span className={`${r.mono ? 'font-mono font-bold' : 'font-medium'} text-right text-neutral-900 dark:text-white`}>
+                            {r.value}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                  <div className="flex justify-between p-2.5">
-                    <span className="text-neutral-500">Matériau :</span>
-                    <span className="text-neutral-900 dark:text-white">{product.material}</span>
-                  </div>
-                  <div className="flex justify-between p-2.5 bg-neutral-50 dark:bg-brand-900">
-                    <span className="text-neutral-500">Finition :</span>
-                    <span className="text-neutral-900 dark:text-white">{product.finish}</span>
-                  </div>
-                  <div className="flex justify-between p-2.5">
-                    <span className="text-neutral-500">Usage recommandé :</span>
-                    <span className="text-neutral-900 dark:text-white">{product.usage}</span>
-                  </div>
-                  <div className="flex justify-between p-2.5 bg-neutral-50 dark:bg-brand-900">
-                    <span className="text-neutral-500">Conditionnement :</span>
-                    <span className="text-neutral-900 dark:text-white">{product.packaging}</span>
-                  </div>
-                </div>
-              </div>
+                );
+              })()}
             </div>
 
             {/* ADD TO QUOTE CART */}

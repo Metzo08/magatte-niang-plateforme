@@ -95,7 +95,7 @@ interface EntityProfitabilityConfig {
 const ENTITY_PROFITABILITY_CONFIG: Record<ProfitabilityEntityId, EntityProfitabilityConfig> = {
   p2m: {
     name: 'P2M SHOWROOM',
-    legalHeader: 'P2M SHOWROOM · Patrice Moyse Matériaux',
+    legalHeader: 'P2M SHOWROOM · Polytech Matériaux & Matériels',
     addressLine: 'Écosystème Magatte Niang · Dakar, Sénégal',
     phoneLine: 'Tél. +221 77 566 48 06 · www.magatteniang-expert.sn',
     subtitle:

@@ -148,6 +148,10 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
     subCategory: 'Carrelage Grès Cérame',
     brand: 'P2M Sélection',
     dimensions: '60×60 cm',
+    material: '',
+    finish: '',
+    usage: '',
+    packaging: '',
     unit: 'm²',
     indicativePriceFCFA: 6000,
     isPriceVisible: true,
@@ -197,7 +201,11 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
       category: 'Divers',
       subCategory: 'Articles divers',
       brand: 'P2M Sélection',
-      dimensions: 'Standard',
+      dimensions: '',
+      material: '',
+      finish: '',
+      usage: '',
+      packaging: '',
       unit: 'pièce',
       indicativePriceFCFA: 0,
       isPriceVisible: true,
@@ -220,7 +228,11 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
       category: p.category,
       subCategory: p.subCategory || 'Standard',
       brand: p.brand,
-      dimensions: p.dimensions,
+      dimensions: p.dimensions || '',
+      material: (p as any).material || '',
+      finish: (p as any).finish || '',
+      usage: (p as any).usage || '',
+      packaging: (p as any).packaging || '',
       unit: p.unit,
       indicativePriceFCFA: Number(p.indicativePriceFCFA) || 0,
       isPriceVisible: p.isPriceVisible,
@@ -761,6 +773,10 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                       subCategory: 'Carrelage Grès Cérame',
                       brand: 'P2M Sélection',
                       dimensions: '60×60 cm',
+                      material: '',
+                      finish: '',
+                      usage: '',
+                      packaging: '',
                       unit: 'm²',
                       indicativePriceFCFA: 6000,
                       isPriceVisible: true,
@@ -927,12 +943,52 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Dimensions</label>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Dimensions / Format</label>
                     <input
                       type="text"
-                      placeholder="Ex: 60×120 cm"
+                      placeholder="Ex: 60×120 cm, Taille L..."
                       value={prodForm.dimensions}
                       onChange={(e) => setProdForm((p) => ({ ...p, dimensions: e.target.value }))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Matière / Composition</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Grès cérame, Laiton, Coton..."
+                      value={prodForm.material}
+                      onChange={(e) => setProdForm((p) => ({ ...p, material: e.target.value }))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Finition / Détail</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Mat, Chromé, Ultra doux..."
+                      value={prodForm.finish}
+                      onChange={(e) => setProdForm((p) => ({ ...p, finish: e.target.value }))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Usage recommandé</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Intérieur, Cuisine, Bébé..."
+                      value={prodForm.usage}
+                      onChange={(e) => setProdForm((p) => ({ ...p, usage: e.target.value }))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Conditionnement</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Paquet, Pièce, Carton / Palette..."
+                      value={prodForm.packaging}
+                      onChange={(e) => setProdForm((p) => ({ ...p, packaging: e.target.value }))}
                       className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
                     />
                   </div>
@@ -1118,7 +1174,11 @@ export function P2mAdminWorkspace({ onLogout }: { onLogout: () => void }) {
                                   category: p.category,
                                   subCategory: p.subCategory || 'Standard',
                                   brand: p.brand,
-                                  dimensions: p.dimensions,
+                                  dimensions: p.dimensions || '',
+                                  material: (p as any).material || '',
+                                  finish: (p as any).finish || '',
+                                  usage: (p as any).usage || '',
+                                  packaging: (p as any).packaging || '',
                                   unit: p.unit,
                                   indicativePriceFCFA: Number(p.indicativePriceFCFA) || 0,
                                   isPriceVisible: p.isPriceVisible,

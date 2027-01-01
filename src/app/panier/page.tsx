@@ -54,7 +54,7 @@ const ENTITY_META: Record<CartEntityId, EntityCartMeta> = {
     id: 'p2m',
     label: 'P2M Showroom',
     shortLabel: 'P2M',
-    legalHeader: 'P2M SHOWROOM · Patrice Moyse Matériaux',
+    legalHeader: 'P2M SHOWROOM · Polytech Matériaux & Matériels',
     addressLine: 'Écosystème Magatte Niang · Dakar, Sénégal',
     phoneLine: 'Tél. +221 78 424 64 45 · www.magatteniang-expert.sn',
     subtitle: 'Carrelage porcelaine, marbre, robinetterie & sanitaires premium',
