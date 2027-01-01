@@ -15,6 +15,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailCtrl = TextEditingController(text: 'dg@magatteniang-expert.sn');
   final _passCtrl = TextEditingController();
   bool _loading = false;
+  bool _obscurePass = true;
   String? _error;
 
   @override
@@ -79,7 +80,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     controller: _urlCtrl,
                     style: const TextStyle(color: Colors.white, fontSize: 13),
                     decoration: const InputDecoration(
-                      labelText: 'Serveur API GED (VPS Hostinger)',
+                      labelText: 'Serveur API GED',
                       labelStyle: TextStyle(color: Color(0xFF94A3B8)),
                       border: OutlineInputBorder(),
                     ),
@@ -98,12 +99,20 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: _passCtrl,
-                    obscureText: true,
+                    obscureText: _obscurePass,
                     style: const TextStyle(color: Colors.white, fontSize: 14),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Mot de passe',
-                      labelStyle: TextStyle(color: Color(0xFF94A3B8)),
-                      border: OutlineInputBorder(),
+                      labelStyle: const TextStyle(color: Color(0xFF94A3B8)),
+                      border: const OutlineInputBorder(),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscurePass ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                          color: const Color(0xFF94A3B8),
+                          size: 20,
+                        ),
+                        onPressed: () => setState(() => _obscurePass = !_obscurePass),
+                      ),
                     ),
                   ),
                   if (_error != null) ...[

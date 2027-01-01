@@ -23,8 +23,37 @@ class GedMagatteNiangApp extends StatelessWidget {
       title: 'GED Écosystème Magatte Niang',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF059669)),
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: const Color(0xFF020617),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF10B981),
+          brightness: Brightness.dark,
+          surface: const Color(0xFF0F172A),
+        ),
         useMaterial3: true,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFF0B1220),
+          foregroundColor: Colors.white,
+          elevation: 0,
+        ),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: const Color(0xFF0B1220),
+          indicatorColor: const Color(0xFF10B981).withValues(alpha: 0.22),
+          labelTextStyle: WidgetStateProperty.resolveWith((states) {
+            final selected = states.contains(WidgetState.selected);
+            return TextStyle(
+              fontSize: 11,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? const Color(0xFF34D399) : const Color(0xFF94A3B8),
+            );
+          }),
+          iconTheme: WidgetStateProperty.resolveWith((states) {
+            final selected = states.contains(WidgetState.selected);
+            return IconThemeData(
+              color: selected ? const Color(0xFF34D399) : const Color(0xFF94A3B8),
+            );
+          }),
+        ),
       ),
       builder: (context, child) {
         return LayoutBuilder(

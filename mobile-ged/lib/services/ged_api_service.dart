@@ -252,4 +252,26 @@ class GedApiService {
       throw Exception('Partage interne impossible.');
     }
   }
+
+  Future<String> createPublicShareLink(String documentId, {int expiresInHours = 72}) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/api/shares'),
+      headers: await _authHeaders(),
+      body: jsonEncode({
+        'documentId': documentId,
+        'permission': 'DOWNLOAD',
+        'expiresInHours': expiresInHours,
+        'createPublicLink': true,
+      }),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception('Impossible de générer le lien sécurisé.');
+    }
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final token = data['share']?['public_token']?.toString();
+    if (token == null || token.isEmpty) {
+      throw Exception('Jeton de partage manquant.');
+    }
+    return '$baseUrl/api/shares/public/$token';
+  }
 }
