@@ -31,14 +31,37 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Generate Release Signing Keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore android/app/ged-release.jks \
+            -storetype JKS \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -alias ged-magatte-niang \
+            -storepass MagatteGed2026Key \
+            -keypass MagatteGed2026Key \
+            -dname "CN=GED Magatte Niang, OU=Sen-E-Carte, O=Ecosysteme Magatte Niang, L=Dakar, S=Dakar, C=SN"
+          cat << 'EOF' > android/key.properties
+          storePassword=MagatteGed2026Key
+          keyPassword=MagatteGed2026Key
+          keyAlias=ged-magatte-niang
+          storeFile=ged-release.jks
+          EOF
+
       - name: Install Flutter packages
         run: flutter pub get
 
-      - name: Build Release APK (Android)
+      - name: Build Signed Release APK (Android arm64 + armv7)
         run: flutter build apk --release --no-tree-shake-icons
 
-      - name: Copy & Rename APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/ged-magatte-niang-release.apk
+      - name: Verify APK Signature (v1/v2/v3) & Rename
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/ged-magatte-niang-release.apk
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          echo "Using apksigner: $APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs build/app/outputs/flutter-apk/ged-magatte-niang-release.apk
 
       - name: Upload Android APK Artifact
         uses: actions/upload-artifact@v4
