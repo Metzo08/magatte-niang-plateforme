@@ -82,6 +82,12 @@ const _defaultTheme = _EntityTheme(
   accent2: Color(0xFF38BDF8),
 );
 
+num _toNum(dynamic v, [num fallback = 0]) {
+  if (v == null) return fallback;
+  if (v is num) return v;
+  return num.tryParse(v.toString()) ?? fallback;
+}
+
 String _formatBytes(num bytes) {
   if (bytes <= 0) return '0 o';
   const units = ['o', 'Ko', 'Mo', 'Go', 'To'];
@@ -791,9 +797,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildDocumentsTab() {
     final ent = _currentEntityObj();
     final theme = _entityThemes[_selectedEntity] ?? _defaultTheme;
-    final used = (ent?['usedBytes'] as num?) ?? 0;
-    final quota = (ent?['quotaBytes'] as num?) ?? 1;
-    final pct = (ent?['usagePercent'] as num?) ?? 0;
+    final used = _toNum(ent?['usedBytes'], 0);
+    final quota = _toNum(ent?['quotaBytes'], 1);
+    final pct = _toNum(ent?['usagePercent'], 0);
 
     final filtered = _documents.where((raw) {
       final doc = Map<String, dynamic>.from(raw as Map);
@@ -1065,7 +1071,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            '${doc['category'] ?? 'Général'} · v${doc['current_version'] ?? 1} · ${_formatBytes((doc['size_bytes'] as num?) ?? 0)}',
+                            '${doc['category'] ?? 'Général'} · v${doc['current_version'] ?? 1} · ${_formatBytes(_toNum(doc['size_bytes'], 0))}',
                             style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
                           ),
                         ],
@@ -1301,8 +1307,8 @@ class _HomeScreenState extends State<HomeScreen> {
     num totalQuota = 0;
     num totalUsed = 0;
     for (final e in _entities) {
-      totalQuota += (e['quotaBytes'] as num?) ?? 0;
-      totalUsed += (e['usedBytes'] as num?) ?? 0;
+      totalQuota += _toNum(e['quotaBytes'], 0);
+      totalUsed += _toNum(e['usedBytes'], 0);
     }
 
     return RefreshIndicator(
@@ -1362,10 +1368,10 @@ class _HomeScreenState extends State<HomeScreen> {
             final e = Map<String, dynamic>.from(raw as Map);
             final id = e['id']?.toString() ?? '';
             final theme = _entityThemes[id] ?? _defaultTheme;
-            final quota = (e['quotaBytes'] as num?) ?? 0;
-            final used = (e['usedBytes'] as num?) ?? 0;
-            final pct = (e['usagePercent'] as num?) ?? 0;
-            final docsCount = (e['documentsCount'] as num?) ?? 0;
+            final quota = _toNum(e['quotaBytes'], 0);
+            final used = _toNum(e['usedBytes'], 0);
+            final pct = _toNum(e['usagePercent'], 0);
+            final docsCount = _toNum(e['documentsCount'], 0);
 
             return Padding(
               padding: const EdgeInsets.only(bottom: 14),
@@ -1436,14 +1442,21 @@ class _HomeScreenState extends State<HomeScreen> {
                                                 borderRadius: BorderRadius.circular(99),
                                                 border: Border.all(color: Colors.white24),
                                               ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Container(width: 6, height: 6, decoration: BoxDecoration(color: theme.accent, shape: BoxShape.circle)),
-                                                  const SizedBox(width: 6),
-                                                  Text(theme.badge, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFFE2E8F0))),
-                                                ],
-                                              ),
+                                                child: Row(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    Container(width: 6, height: 6, decoration: BoxDecoration(color: theme.accent, shape: BoxShape.circle)),
+                                                    const SizedBox(width: 6),
+                                                    Flexible(
+                                                      child: Text(
+                                                        theme.badge,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFFE2E8F0)),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
                                             ),
                                             const SizedBox(height: 6),
                                             Text(
