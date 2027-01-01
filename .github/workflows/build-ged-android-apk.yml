@@ -31,18 +31,26 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Generate Release Signing Keystore
+      - name: Configure Release Signing Keystore (Persistent Secret or Auto-Generated)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          keytool -genkeypair -v \
-            -keystore android/app/ged-release.jks \
-            -storetype JKS \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -alias ged-magatte-niang \
-            -storepass MagatteGed2026Key \
-            -keypass MagatteGed2026Key \
-            -dname "CN=GED Magatte Niang, OU=Sen-E-Carte, O=Ecosysteme Magatte Niang, L=Dakar, S=Dakar, C=SN"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "Using persistent release keystore from GitHub Secret ANDROID_KEYSTORE_BASE64"
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/ged-release.jks
+          else
+            echo "No ANDROID_KEYSTORE_BASE64 secret found; generating ephemeral RSA-2048 keystore"
+            keytool -genkeypair -v \
+              -keystore android/app/ged-release.jks \
+              -storetype JKS \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -alias ged-magatte-niang \
+              -storepass MagatteGed2026Key \
+              -keypass MagatteGed2026Key \
+              -dname "CN=GED Magatte Niang, OU=Sen-E-Carte, O=Ecosysteme Magatte Niang, L=Dakar, S=Dakar, C=SN"
+          fi
           cat << 'EOF' > android/key.properties
           storePassword=MagatteGed2026Key
           keyPassword=MagatteGed2026Key

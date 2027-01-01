@@ -130,11 +130,14 @@ class _HomeScreenState extends State<HomeScreen> {
   String _kindFilter = 'ALL';
   bool _loading = true;
   bool _uploading = false;
+  bool _isOffline = false;
+  bool _syncingQueue = false;
 
   List<dynamic> _entities = [];
   List<dynamic> _documents = [];
   List<dynamic> _notifications = [];
   List<Map<String, dynamic>> _offlineFiles = [];
+  List<Map<String, dynamic>> _pendingUploads = [];
 
   @override
   void initState() {
@@ -150,23 +153,82 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _refresh() async {
     setState(() => _loading = true);
     try {
+      // Tente d'abord de synchroniser automatiquement les dépôts mis en attente hors-ligne
+      final synced = await widget.api.syncPendingUploads();
       final offline = await widget.api.listOfflineFiles();
+      final pending = await widget.api.listPendingUploads();
       final entities = await widget.api.fetchEntities();
       final docs = await widget.api.fetchDocuments(entityId: _selectedEntity, query: _search);
       final notifs = await widget.api.fetchNotifications();
       if (!mounted) return;
       setState(() {
+        _isOffline = false;
         _offlineFiles = offline;
+        _pendingUploads = pending;
         _entities = entities;
         _documents = docs;
         _notifications = notifs;
       });
+      if (synced > 0) {
+        _showSnack('$synced fichier(s) hors-ligne synchronisé(s) automatiquement.');
+      }
     } catch (_) {
+      // Mode hors-ligne : on charge le cache local des entités, documents, fichiers hors-ligne et file d'attente
       final offline = await widget.api.listOfflineFiles();
-      if (mounted) setState(() => _offlineFiles = offline);
+      final pending = await widget.api.listPendingUploads();
+      final cachedEntities = await widget.api.getCachedEntities();
+      final cachedDocs = await widget.api.getCachedDocuments(entityId: _selectedEntity);
+      if (mounted) {
+        setState(() {
+          _isOffline = true;
+          _offlineFiles = offline;
+          _pendingUploads = pending;
+          if (_entities.isEmpty && cachedEntities.isNotEmpty) _entities = cachedEntities;
+          if (cachedDocs.isNotEmpty) _documents = cachedDocs;
+        });
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _syncQueueNow() async {
+    if (_syncingQueue) return;
+    setState(() => _syncingQueue = true);
+    try {
+      final synced = await widget.api.syncPendingUploads();
+      final pending = await widget.api.listPendingUploads();
+      if (!mounted) return;
+      setState(() => _pendingUploads = pending);
+      if (synced > 0) {
+        _showSnack('$synced fichier(s) envoyé(s) avec succès.');
+        _refresh();
+      } else {
+        _showSnack('Réseau toujours indisponible. Les fichiers restent sécurisés en attente.', isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _syncingQueue = false);
+    }
+  }
+
+  Future<void> _deleteOfflineFile(Map<String, dynamic> f) async {
+    final id = f['id']?.toString() ?? '';
+    if (id.isEmpty) return;
+    await widget.api.removeOfflineFile(id);
+    final updated = await widget.api.listOfflineFiles();
+    if (!mounted) return;
+    setState(() => _offlineFiles = updated);
+    _showSnack('Fichier retiré du stockage hors-ligne du téléphone.');
+  }
+
+  Future<void> _deletePendingUpload(Map<String, dynamic> item) async {
+    final qid = item['queue_id']?.toString() ?? '';
+    if (qid.isEmpty) return;
+    await widget.api.removePendingUpload(qid);
+    final updated = await widget.api.listPendingUploads();
+    if (!mounted) return;
+    setState(() => _pendingUploads = updated);
+    _showSnack('Envoi en attente annulé.');
   }
 
   Future<void> _uploadFromPicker() async {
@@ -216,6 +278,25 @@ class _HomeScreenState extends State<HomeScreen> {
       _showSnack('« $name » téléversé avec succès.', isError: false);
       _refresh();
     } catch (e) {
+      // Si pas de réseau ou erreur de connexion, on place le fichier dans la file d'attente hors-ligne
+      if (!kIsWeb && (path != null || bytes != null)) {
+        try {
+          await widget.api.enqueuePendingUpload(
+            filePath: path,
+            bytes: bytes,
+            fileName: name,
+            entityId: _selectedEntity,
+          );
+          final pending = await widget.api.listPendingUploads();
+          if (!mounted) return;
+          setState(() {
+            _isOffline = true;
+            _pendingUploads = pending;
+          });
+          _showSnack('Hors-ligne : « $name » mis en file d’attente (envoi auto dès le retour du réseau).');
+          return;
+        } catch (_) {}
+      }
       if (!mounted) return;
       _showSnack('Erreur : $e', isError: true);
     } finally {
@@ -599,7 +680,60 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Container(height: 1, color: const Color(0xFF1E293B)),
         ),
       ),
-      body: _buildBody(),
+      body: Column(
+        children: [
+          if (_isOffline || _pendingUploads.isNotEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: _isOffline ? const Color(0xFF451A03) : const Color(0xFF064E3B),
+                border: Border(
+                  bottom: BorderSide(
+                    color: _isOffline ? const Color(0xFFF59E0B).withValues(alpha: 0.45) : const Color(0xFF10B981).withValues(alpha: 0.45),
+                  ),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _isOffline ? Icons.cloud_off_rounded : Icons.cloud_upload_rounded,
+                    size: 16,
+                    color: _isOffline ? const Color(0xFFFBBF24) : const Color(0xFF34D399),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _isOffline
+                          ? (_pendingUploads.isNotEmpty
+                              ? 'Mode hors-ligne · ${_pendingUploads.length} envoi(s) en attente'
+                              : 'Mode hors-ligne · Consultation du cache local')
+                          : '${_pendingUploads.length} fichier(s) prêt(s) à synchroniser',
+                      style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  if (_pendingUploads.isNotEmpty)
+                    InkWell(
+                      onTap: _syncingQueue ? null : _syncQueueNow,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          _syncingQueue ? 'Envoi…' : 'Synchroniser',
+                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          Expanded(child: _buildBody()),
+        ],
+      ),
       floatingActionButton: _tabIndex == 0
           ? FloatingActionButton.extended(
               onPressed: _uploading ? null : _openUploadSheet,
@@ -621,7 +755,15 @@ class _HomeScreenState extends State<HomeScreen> {
           onDestinationSelected: (i) => setState(() => _tabIndex = i),
           destinations: [
             const NavigationDestination(icon: Icon(Icons.folder_outlined), selectedIcon: Icon(Icons.folder_rounded), label: 'Documents'),
-            const NavigationDestination(icon: Icon(Icons.offline_pin_outlined), selectedIcon: Icon(Icons.offline_pin_rounded), label: 'Hors-ligne'),
+            NavigationDestination(
+              icon: Badge(
+                isLabelVisible: _pendingUploads.isNotEmpty,
+                label: Text('${_pendingUploads.length}'),
+                child: const Icon(Icons.offline_pin_outlined),
+              ),
+              selectedIcon: const Icon(Icons.offline_pin_rounded),
+              label: 'Hors-ligne',
+            ),
             NavigationDestination(
               icon: Badge(
                 isLabelVisible: _notifications.isNotEmpty,
@@ -950,7 +1092,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // ==================== ONGLET 2 : HORS-LIGNE ====================
   Widget _buildOfflineTab() {
-    if (_offlineFiles.isEmpty) {
+    if (_offlineFiles.isEmpty && _pendingUploads.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(20),
@@ -958,40 +1100,141 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icons.offline_pin_rounded,
             color: const Color(0xFF10B981),
             title: 'Aucun document hors-ligne',
-            subtitle: 'Téléchargez vos fichiers importants depuis l’onglet Documents pour les consulter sur chantier même sans connexion internet.',
+            subtitle: 'Téléchargez vos fichiers importants depuis l’onglet Documents pour les consulter sur chantier même sans connexion internet. Vos dépôts hors-ligne apparaîtront aussi ici.',
           ),
         ),
       );
     }
-    return ListView.builder(
+
+    return ListView(
       padding: const EdgeInsets.all(14),
-      itemCount: _offlineFiles.length,
-      itemBuilder: (_, i) {
-        final f = _offlineFiles[i];
-        return Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          decoration: BoxDecoration(
-            color: const Color(0xFF0F172A),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFF1E293B)),
-          ),
-          child: ListTile(
-            leading: Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: const Color(0xFF10B981).withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(12),
+      children: [
+        if (_pendingUploads.isNotEmpty) ...[
+          Row(
+            children: [
+              const Icon(Icons.schedule_send_rounded, color: Color(0xFFFBBF24), size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'En attente d’envoi (${_pendingUploads.length})',
+                  style: const TextStyle(color: Color(0xFFFDE68A), fontWeight: FontWeight.w800, fontSize: 13.5),
+                ),
               ),
-              child: const Icon(Icons.offline_pin_rounded, color: Color(0xFF34D399)),
-            ),
-            title: Text(f['title']?.toString() ?? '', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13.5)),
-            subtitle: Text('${f['entity_id'] ?? ''} · Disponible hors-ligne', style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5)),
-            trailing: const Icon(Icons.open_in_new_rounded, color: Color(0xFF38BDF8), size: 20),
-            onTap: () => OpenFilex.open(f['local_path'].toString()),
+              FilledButton.tonalIcon(
+                onPressed: _syncingQueue ? null : _syncQueueNow,
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF10B981).withValues(alpha: 0.2),
+                  foregroundColor: const Color(0xFF34D399),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                ),
+                icon: _syncingQueue
+                    ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF34D399)))
+                    : const Icon(Icons.sync_rounded, size: 16),
+                label: Text(_syncingQueue ? 'Envoi…' : 'Synchroniser', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              ),
+            ],
           ),
-        );
-      },
+          const SizedBox(height: 10),
+          ..._pendingUploads.map((item) {
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1E1B12),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.35)),
+              ),
+              child: ListTile(
+                leading: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF59E0B).withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.cloud_upload_outlined, color: Color(0xFFFBBF24)),
+                ),
+                title: Text(
+                  item['file_name']?.toString() ?? 'Fichier',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13.5),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  '${item['entity_id'] ?? ''} · Envoi auto dès retour réseau',
+                  style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 11.5),
+                ),
+                trailing: IconButton(
+                  tooltip: 'Annuler cet envoi',
+                  icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFFDA4AF), size: 20),
+                  onPressed: () => _deletePendingUpload(item),
+                ),
+                onTap: () => OpenFilex.open(item['local_path'].toString()),
+              ),
+            );
+          }),
+          const SizedBox(height: 14),
+        ],
+        if (_offlineFiles.isNotEmpty) ...[
+          Row(
+            children: [
+              const Icon(Icons.offline_pin_rounded, color: Color(0xFF34D399), size: 18),
+              const SizedBox(width: 8),
+              Text(
+                'Documents disponibles hors-ligne (${_offlineFiles.length})',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13.5),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ..._offlineFiles.map((f) {
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0F172A),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFF1E293B)),
+              ),
+              child: ListTile(
+                leading: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF10B981).withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.offline_pin_rounded, color: Color(0xFF34D399)),
+                ),
+                title: Text(
+                  f['title']?.toString() ?? '',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13.5),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  '${f['entity_id'] ?? ''} · Disponible hors-ligne',
+                  style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Ouvrir',
+                      icon: const Icon(Icons.open_in_new_rounded, color: Color(0xFF38BDF8), size: 20),
+                      onPressed: () => OpenFilex.open(f['local_path'].toString()),
+                    ),
+                    IconButton(
+                      tooltip: 'Supprimer du téléphone',
+                      icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFFDA4AF), size: 20),
+                      onPressed: () => _deleteOfflineFile(f),
+                    ),
+                  ],
+                ),
+                onTap: () => OpenFilex.open(f['local_path'].toString()),
+              ),
+            );
+          }),
+        ],
+      ],
     );
   }
 
