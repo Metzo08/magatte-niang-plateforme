@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { requireAnyAdminAuth } from '@/lib/adminGuard';
+import { archiveToEntityGed } from '@/lib/gedAutoArchive';
 
 // Fonction pour générer un numéro de devis
 async function generateQuoteNumber(): Promise<string> {
@@ -101,6 +102,29 @@ export async function POST(request: Request) {
       }
     });
     
+    await archiveToEntityGed({
+      entityId: body.entityId,
+      kind: 'quote',
+      reference: quoteNumber,
+      title: `Devis ${quoteNumber} - ${body.clientCompany || body.clientName || 'Client'}`,
+      category: 'Devis / Pro Forma',
+      source: 'api/quotes',
+      fields: [
+        ['Numéro de devis', quoteNumber],
+        ['Client', String(body.clientName || '')],
+        ['Entreprise', String(body.clientCompany || '')],
+        ['Téléphone', String(body.clientPhone || '')],
+        ['Email', String(body.clientEmail || '')],
+        ['Total HT', `${Math.round(totalHT).toLocaleString('fr-FR')} FCFA`],
+        ['TVA', `${taxRate} %`],
+        ['Total TTC', `${Math.round(totalTTC).toLocaleString('fr-FR')} FCFA`],
+        ['Notes', String(body.notes || '')],
+      ],
+      lines: Array.isArray(body.items)
+        ? body.items.map((it: any, idx: number) => `${idx + 1}. ${it.name || it.description || 'Article'} x ${it.quantity || it.qty || 1} = ${Math.round(it.totalPriceFCFA || 0).toLocaleString('fr-FR')} FCFA`)
+        : [],
+    });
+
     return NextResponse.json({
       ...quote,
       items: body.items,

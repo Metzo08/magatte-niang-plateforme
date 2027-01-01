@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
+import { archiveToEntityGed } from '@/lib/gedAutoArchive';
 
 // POST /api/contact - Formulaire de contact
 export async function POST(request: Request) {
@@ -50,6 +51,25 @@ export async function POST(request: Request) {
       }
     });
     
+    await archiveToEntityGed({
+      entityId: body.entityId || 'pgt',
+      kind: 'contact',
+      reference: lead.leadNumber,
+      title: `Contact ${lead.leadNumber} - ${body.fullName || 'Client'}`,
+      category: 'Demande de contact',
+      source: 'api/contact',
+      fields: [
+        ['Référence', lead.leadNumber],
+        ['Nom complet', String(body.fullName || '')],
+        ['Entreprise', String(body.company || '')],
+        ['Téléphone', String(body.phone || '')],
+        ['Email', String(body.email || '')],
+        ['Objet', String(body.subject || '')],
+        ['Ville / Pays', `${body.city || ''} ${body.country || 'Sénégal'}`.trim()],
+      ],
+      lines: body.message ? [String(body.message)] : [],
+    });
+
     return NextResponse.json({
       success: true,
       leadNumber: lead.leadNumber,

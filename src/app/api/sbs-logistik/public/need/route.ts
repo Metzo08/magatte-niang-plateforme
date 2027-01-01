@@ -7,6 +7,7 @@ import {
   recordLogistikAudit,
 } from '@/lib/logistikBootstrap';
 import { getRequestIp } from '@/lib/entityAuth';
+import { archiveToEntityGed } from '@/lib/gedAutoArchive';
 
 const needItemSchema = z.object({
   equipmentId: z.string().optional(),
@@ -83,6 +84,31 @@ export async function POST(req: Request) {
       { needNumber, itemsCount: d.items.length, siteLocation: d.siteLocation },
       getRequestIp(req)
     );
+
+    await archiveToEntityGed({
+      entityId: 'sbs-logistik',
+      kind: 'need',
+      reference: needNumber,
+      title: `Besoin location ${needNumber} - ${d.company || d.clientName}`,
+      category: 'Expression de besoin Logistik',
+      source: 'sbs-logistik/public/need',
+      fields: [
+        ['Référence', needNumber],
+        ['Client', d.clientName],
+        ['Entreprise', d.company || ''],
+        ['Téléphone / WhatsApp', `${d.phone}${d.whatsapp && d.whatsapp !== d.phone ? ' / ' + d.whatsapp : ''}`],
+        ['Email', d.email || ''],
+        ['Chantier', d.siteLocation],
+        ['Début / Durée', `${d.startDate || 'À confirmer'} (${d.durationDays} jour(s))`],
+        ['Avec opérateur', d.withOperator ? 'Oui' : 'Non'],
+        ['Urgence', d.urgency],
+        ['Notes', d.notes || ''],
+      ],
+      lines: d.items.map(
+        (it, idx) =>
+          `${idx + 1}. [${it.code}] ${it.title} (${it.brand}) | Qte: ${it.qty} | ${it.days} j | Tarif/j: ${Math.round(it.dailyRateFCFA).toLocaleString('fr-FR')} FCFA`
+      ),
+    });
 
     return NextResponse.json({ ok: true, need }, { status: 201 });
   } catch (err) {

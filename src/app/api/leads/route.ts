@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import prisma from '@/lib/db';
 import { requireAnyAdminAuth } from '@/lib/adminGuard';
+import { archiveToEntityGed } from '@/lib/gedAutoArchive';
 
 // Fonction pour calculer le score d'un lead
 function calculateLeadScore(lead: any): { score: number; breakdown: { signal: string; points: number }[] } {
@@ -137,6 +138,29 @@ export async function POST(request: Request) {
           comment: `Lead créé via ${body.source}`
         }])
       }
+    });
+
+    await archiveToEntityGed({
+      entityId: body.assignedEntityId || body.entityId || 'pgt',
+      kind: 'lead',
+      reference: leadNumber,
+      title: `Demande projet ${leadNumber} - ${body.company || body.fullName || 'Client'}`,
+      category: 'Lead / Demande Client',
+      source: body.source || 'api/leads',
+      fields: [
+        ['Référence', leadNumber],
+        ['Client', String(body.fullName || '')],
+        ['Entreprise', String(body.company || '')],
+        ['Téléphone', String(body.phone || '')],
+        ['Email', String(body.email || '')],
+        ['Catégorie besoin', String(body.needCategory || '')],
+        ['Type de projet', String(body.projectType || '')],
+        ['Localisation', String(body.projectLocation || body.city || '')],
+        ['Stade', String(body.projectStage || '')],
+        ['Budget estimé', String(body.budgetRange || '')],
+        ['Échéance', String(body.timeframe || '')],
+        ['Score qualification', `${scoring.score} pts`],
+      ],
     });
 
     return NextResponse.json({

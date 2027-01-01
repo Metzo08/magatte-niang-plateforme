@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { requireAnyAdminAuth } from '@/lib/adminGuard';
+import { archiveToEntityGed } from '@/lib/gedAutoArchive';
 
 // GET /api/appointments - Liste tous les rendez-vous (réservé aux administrateurs)
 export async function GET(request: Request) {
@@ -65,6 +66,25 @@ export async function POST(request: Request) {
       }
     });
     
+    await archiveToEntityGed({
+      entityId: body.entityId || 'pgt',
+      kind: 'appointment',
+      reference: appointment.id.toUpperCase(),
+      title: `Rendez-vous ${body.fullName || 'Client'} - ${String(body.date || '').slice(0, 10)}`,
+      category: 'Rendez-vous client',
+      source: 'api/appointments',
+      fields: [
+        ['Type', String(body.type || '')],
+        ['Client', String(body.fullName || '')],
+        ['Entreprise', String(body.company || '')],
+        ['Téléphone', String(body.phone || '')],
+        ['Email', String(body.email || '')],
+        ['Date', String(body.date || '')],
+        ['Créneau', String(body.timeSlot || '')],
+        ['Objet', String(body.subject || '')],
+      ],
+    });
+
     return NextResponse.json(appointment, { status: 201 });
   } catch (error) {
     console.error('Erreur création rendez-vous:', error);

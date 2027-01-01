@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { requireAnyAdminAuth } from '@/lib/adminGuard';
+import { archiveToEntityGed } from '@/lib/gedAutoArchive';
 
 // GET /api/lab-tests - Liste tous les essais labo
 export async function GET(request: Request) {
@@ -47,6 +48,24 @@ export async function POST(request: Request) {
       }
     });
     
+    await archiveToEntityGed({
+      entityId: 'sbs-labo',
+      kind: 'lab-test',
+      reference: String(body.code || labTest.id),
+      title: `Essai Laboratoire ${body.code || ''} - ${body.name || ''}`.trim(),
+      category: 'Essai Géotechnique / Labo',
+      source: 'api/lab-tests',
+      fields: [
+        ['Code essai', String(body.code || '')],
+        ['Intitulé', String(body.name || '')],
+        ['Catégorie', String(body.category || '')],
+        ['Norme', String(body.norm || '')],
+        ['Échantillon requis', String(body.sampleRequired || '')],
+        ['Délai standard', `${body.standardDelayDays ?? ''} jours`],
+        ['Description', String(body.description || '')],
+      ],
+    });
+
     return NextResponse.json(labTest, { status: 201 });
   } catch (error) {
     console.error('Erreur création essai labo:', error);

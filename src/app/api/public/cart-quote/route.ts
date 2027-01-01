@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { z } from 'zod';
 import prisma from '@/lib/db';
+import { archiveToEntityGed } from '@/lib/gedAutoArchive';
 
 export const dynamic = 'force-dynamic';
 
@@ -139,6 +140,31 @@ export async function POST(req: Request) {
         { status: 201 }
       );
     }
+
+    await archiveToEntityGed({
+      entityId: d.entityId,
+      kind: 'quote',
+      reference: code,
+      title: `${code} - ${clientDisplay}`,
+      category: 'Devis Pro Forma',
+      source: 'portail-panier',
+      fields: [
+        ['Référence', code],
+        ['Date', docDate],
+        ['Client', clientDisplay],
+        ['Téléphone', d.phone],
+        ['Email', d.email || ''],
+        ['Livraison', d.deliveryLocation || 'Dakar'],
+        ['Sous-total HT', `${Math.round(subtotalHT).toLocaleString('fr-FR')} FCFA`],
+        ['TVA (18%)', `${Math.round(tvaAmount).toLocaleString('fr-FR')} FCFA`],
+        ['Total TTC', `${Math.round(totalTTC).toLocaleString('fr-FR')} FCFA`],
+        ['Notes', d.notes || ''],
+      ],
+      lines: cleanLines.map(
+        (l, idx) =>
+          `${idx + 1}. [${l.ref || 'ART'}] ${l.description} | Qte: ${l.qty} ${l.unit} | PU: ${Math.round(l.unitPrice).toLocaleString('fr-FR')} FCFA | Total: ${Math.round(l.qty * l.unitPrice).toLocaleString('fr-FR')} FCFA`
+      ),
+    });
 
     return NextResponse.json(
       {

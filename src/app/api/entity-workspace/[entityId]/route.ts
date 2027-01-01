@@ -6,6 +6,7 @@ import { z } from 'zod';
 import prisma from '@/lib/db';
 import { getAuthenticatedEntityManager, ManagedEntityId } from '@/lib/entityAuth';
 import { getAuthenticatedSbsManager } from '@/lib/sbsAuth';
+import { archiveToEntityGed, GedArchiveKind } from '@/lib/gedAutoArchive';
 
 export const dynamic = 'force-dynamic';
 
@@ -270,6 +271,44 @@ export async function POST(
         JSON.stringify(d.data || {}),
         manager.displayName
       );
+      const kindMap: Record<WorkspaceRecordType, GedArchiveKind> = {
+        quote: 'quote',
+        invoice: 'invoice',
+        client: 'lead',
+        expense: 'invoice',
+        cost_item: 'technical',
+        photo: 'technical',
+        record: 'general',
+      };
+      const dataObj = (d.data || {}) as Record<string, any>;
+      const fields: Array<[string, string]> = [
+        ['Code', code],
+        ['Type', d.recordType],
+        ['Statut', d.status],
+        ['Créé par', manager.displayName],
+      ];
+      if (dataObj.clientName) fields.push(['Client', String(dataObj.clientName)]);
+      if (dataObj.clientPhone) fields.push(['Téléphone', String(dataObj.clientPhone)]);
+      if (dataObj.totalTTC != null) fields.push(['Total TTC', `${Math.round(Number(dataObj.totalTTC)).toLocaleString('fr-FR')} FCFA`]);
+      if (dataObj.amountFCFA != null) fields.push(['Montant', `${Math.round(Number(dataObj.amountFCFA)).toLocaleString('fr-FR')} FCFA`]);
+      if (dataObj.notes) fields.push(['Notes', String(dataObj.notes)]);
+
+      await archiveToEntityGed({
+        entityId,
+        kind: kindMap[d.recordType] || 'general',
+        reference: code,
+        title: `${code} - ${d.title}`,
+        category: `Back-office ${d.recordType}`,
+        source: `entity-workspace/${entityId}`,
+        fields,
+        lines: Array.isArray(dataObj.lines)
+          ? dataObj.lines.map(
+              (l: any, idx: number) =>
+                `${idx + 1}. ${l.description || l.name || 'Ligne'} | Qte: ${l.qty || 1} ${l.unit || ''} | PU: ${Math.round(Number(l.unitPrice || 0)).toLocaleString('fr-FR')} FCFA`
+            )
+          : [],
+      });
+
       return NextResponse.json({ item: inserted[0], persisted: true }, { status: 201 });
     } catch (dbErr) {
       console.error(`[entity-workspace POST ${entityId}] fallback:`, dbErr);

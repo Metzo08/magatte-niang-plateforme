@@ -3,6 +3,7 @@ import { z } from 'zod';
 import prisma from '@/lib/db';
 import { ensureP2mSeeded, recordP2mAudit } from '@/lib/p2mBootstrap';
 import { getRequestIp } from '@/lib/entityAuth';
+import { archiveToEntityGed } from '@/lib/gedAutoArchive';
 
 const p2mNeedSchema = z.object({
   clientName: z.string().trim().min(2).max(120),
@@ -60,6 +61,28 @@ export async function POST(req: Request) {
       { needNumber, itemsCount: d.items.length },
       getRequestIp(req)
     );
+
+    await archiveToEntityGed({
+      entityId: 'p2m',
+      kind: 'need',
+      reference: needNumber,
+      title: `Expression de besoin ${needNumber} - ${d.company || d.clientName}`,
+      category: 'Expression de besoin P2M',
+      source: 'p2m/public/need',
+      fields: [
+        ['Référence', needNumber],
+        ['Client', d.clientName],
+        ['Entreprise', d.company || ''],
+        ['Téléphone', d.phone],
+        ['Email', d.email || ''],
+        ['Ville', d.city || 'Dakar'],
+        ['Notes', d.notes || ''],
+      ],
+      lines: d.items.map(
+        (it, idx) =>
+          `${idx + 1}. [${it.sku}] ${it.name} (${it.category}) | Qte: ${it.qty} ${it.unit} | PU: ${Math.round(it.unitPrice).toLocaleString('fr-FR')} FCFA`
+      ),
+    });
 
     return NextResponse.json({ ok: true, need }, { status: 201 });
   } catch (err) {
